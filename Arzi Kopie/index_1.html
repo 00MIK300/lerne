@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karteikasten</title>
+<meta name="claude:search" content="Karteikarten-App zum Lernen, vorgeladen mit Stapeln zur Volkswirtschaftslehre (Block 1 bis 6, nach Lernzielen). Stapel anlegen, Karten mit Vorder- und Rückseite schreiben und mit einer 3D-Drehung umdrehen. Auf dem Handy wischt man nach rechts für gewusst und nach links für nochmal. Sieht aus wie echte Karteikarten mit roter Titellinie und blauen Linien auf kobaltblauem Grund. Auch bekannt als Flashcards, Lernkartei oder Leitner-Box.">
+<meta name="theme-color" content="#2147d0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Karteikasten">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232147d0'/%3E%3Crect x='4' y='8' width='24' height='17' rx='2' fill='%23fffef8'/%3E%3Cpath d='M4 13h24' stroke='%23e4574e' stroke-width='2'/%3E%3Cpath d='M8 18h16M8 22h10' stroke='%23a3c0e8' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Patrick+Hand&display=swap">
+<style>
+/* VOICE: friendly study desk, calm and tactile, never noisy
+   IDEA: a Karteikasten: blank front, ruled back with the red title line, cards in a box
+   PICTURE: the index card itself, large, flipping in 3D, flying off when swiped
+   COLOUR and TYPE: cobalt ground, paper-coloured cards, highlighter yellow/green/pink; Atkinson Hyperlegible for UI, Patrick Hand on cards
+   LAYOUT: one centred column; card under a modest title, grading buttons under the thumb */
+:root{color-scheme:dark;--bg:#2147d0;--bg2:#1a3bb8;--on:#fff;--on2:#dbe3ff;--chip:rgba(255,255,255,.16);--hl:#ffe45a;--ok:#8ff09a;--no:#ffa3c0;--ink:#1c2230;--ink2:#596175;--rule:#a3c0e8;--red:#e4574e;--paper:#fffef8;--flip:.6s;--shadow:0 1px 0 rgba(0,0,0,.06),0 18px 40px -18px rgba(0,8,40,.7);--hand:'Patrick Hand',ui-rounded,'Segoe Print','Comic Sans MS',cursive;--ui:'Atkinson Hyperlegible',system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1838;--bg2:#0a1129;--on2:#aab6de;--chip:rgba(255,255,255,.1)}}
+:root[data-theme=light]{--bg:#2147d0;--bg2:#1a3bb8;--on2:#dbe3ff;--chip:rgba(255,255,255,.16)}
+:root[data-theme=dark]{--bg:#0f1838;--bg2:#0a1129;--on2:#aab6de;--chip:rgba(255,255,255,.1)}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;background:var(--bg)}
+body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--on);font:16px/1.55 var(--ui);overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body.print{--hand:var(--ui)}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--hl);outline-offset:3px;border-radius:6px}
+:is(dialog,.toast,.done,.ed-head,.row,.deck-li) :focus-visible{outline-color:var(--ink)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.vh:focus-visible+label{outline:3px solid var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--chip);color:var(--on);font-weight:700;line-height:1.15;text-align:center;text-decoration:none;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.btn.icon{width:44px;padding:0;flex:none}
+.ic{display:inline-flex;flex:none}.ic svg{width:20px;height:20px}
+.btn.hl,.btn[aria-pressed=true]{background:var(--hl);color:var(--ink)}
+.btn.ok{background:var(--ok);color:var(--ink)}.btn.no{background:var(--no);color:var(--ink)}
+.btn.danger{background:#ffe0de!important;color:#9d1c14!important}
+.btn:disabled{opacity:.45;cursor:default}
+:is(dialog,.toast,.done,.ed-head,.row,.deck-li) .btn:not(.hl,.ok,.no,[aria-pressed=true]){background:rgba(28,34,48,.08);color:var(--ink)}
+@media (hover:hover){
+ .btn:not(.hl,.ok,.no,[aria-pressed=true]):hover{background:rgba(255,255,255,.26)}
+ :is(dialog,.toast,.done,.ed-head,.row,.deck-li) .btn:not(.hl,.ok,.no,[aria-pressed=true]):hover{background:rgba(28,34,48,.15)}
+ .btn:is(.hl,.ok,.no,[aria-pressed=true]):not(:disabled):hover{filter:brightness(.94)}
+}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+
+/* frame */
+.top{max-width:1100px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(4vw,16px) 0}
+.brand{display:inline-flex;align-items:center;gap:10px;min-height:44px;color:var(--on);text-decoration:none;font-weight:700;font-size:22px;letter-spacing:-.01em}
+.brand svg{width:34px;height:24px;flex:none;filter:drop-shadow(0 3px 4px rgba(0,8,40,.35))}
+main{max-width:1100px;margin:0 auto;padding:8px max(4vw,16px) 56px}
+h1{font-size:clamp(30px,6vw,40px);line-height:1.05;margin:0;text-wrap:balance;letter-spacing:-.015em}
+h2,h3{margin:0;line-height:1.2}
+
+/* home */
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 20px;margin:20px 0 30px}
+.decks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:34px 28px}
+.deck-li{position:relative;isolation:isolate}
+.deck-li::before,.deck-li::after{content:'';position:absolute;inset:0;z-index:-1;border-radius:6px;background:var(--paper);box-shadow:0 1px 3px rgba(0,8,40,.35);opacity:0}
+.deck-li::before{transform:rotate(-3.2deg) translate(-5px,5px);filter:brightness(.92)}
+.deck-li::after{transform:rotate(2.4deg) translate(6px,3px);filter:brightness(.86)}
+.deck-li.m1::before,.deck-li.m2::after{opacity:1}
+.deck{position:relative;display:flex;flex-direction:column;gap:6px;aspect-ratio:1.5;padding:14px 18px 16px;border-radius:6px;background:var(--paper);color:var(--ink);text-decoration:none;box-shadow:var(--shadow);transition:transform .25s cubic-bezier(.2,.8,.2,1.3)}
+@media (hover:hover){.deck:hover{transform:translateY(-4px) rotate(-.6deg)}}
+.deck-name{font:400 26px/1.15 var(--hand);padding:0 40px 8px 0;border-bottom:2px solid var(--red);overflow-wrap:anywhere}
+.deck-name>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.deck-foot{margin-top:auto;display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--ink2)}
+.bar{display:block;height:6px;border-radius:3px;background:rgba(28,34,48,.12);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:inherit;background:#36b452;transition:width .4s}
+.deck-edit{position:absolute;top:6px;right:6px;z-index:1}
+.deck-li .deck-edit:not(:hover){background:transparent!important}
+@media (max-width:600px){.deck{aspect-ratio:2}}
+.empty{background:var(--chip);border-radius:14px;padding:32px 20px;text-align:center;display:grid;justify-items:center;gap:12px}
+.empty p{margin:0;max-width:36ch}
+
+/* study */
+.sbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0 22px}
+.sbar h1{font-size:22px;flex:1 1 140px;overflow-wrap:anywhere}
+.sbar-r{display:flex;gap:8px;align-items:center;margin-left:auto}
+.seg{display:inline-flex;padding:3px;border-radius:12px;background:var(--chip)}
+.seg button{min-height:38px;padding:0 14px;border:0;border-radius:9px;background:none;font-weight:700;cursor:pointer;touch-action:manipulation}
+.seg [aria-pressed=true]{background:var(--paper);color:var(--ink)}
+.seg.p{background:rgba(28,34,48,.08)}.seg.p button{color:var(--ink)}.seg.p [aria-pressed=true]{background:var(--ink);color:#fff}
+.single{display:grid;justify-items:center}
+.stage{position:relative;width:min(100%,680px);container-type:inline-size;perspective:1600px;--paper:#fffef8}
+.stage::before,.stage::after{content:'';position:absolute;inset:0;z-index:0;border-radius:10px;background:var(--paper);box-shadow:0 1px 3px rgba(0,8,40,.4);opacity:0;transition:opacity .2s}
+.stage::before{transform:translateY(9px) scale(.965);filter:brightness(.95)}
+.stage::after{transform:translateY(18px) scale(.93);filter:brightness(.89)}
+.stage.m1::before,.stage.m2::after{opacity:1}
+.drag{position:relative;z-index:1;transform-style:preserve-3d;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;border-radius:10px}
+.drag:active{cursor:grabbing}
+.tilt{transform-style:preserve-3d;transition:transform .3s ease-out}
+.stamp{position:absolute;top:9%;z-index:3;padding:6px 14px;border-radius:10px;font:700 22px/1.1 var(--ui);color:var(--ink);opacity:0;pointer-events:none;box-shadow:0 6px 16px -6px rgba(0,8,40,.5)}
+.stamp.ok{right:5%;background:var(--ok);transform:rotate(-7deg)}
+.stamp.no{left:5%;background:var(--no);transform:rotate(7deg)}
+.meta{width:min(100%,680px);margin-top:34px;display:flex;align-items:center;gap:12px;font-size:13px;color:var(--on2);font-variant-numeric:tabular-nums}
+.meta span:first-child{white-space:nowrap}
+.meta .bar{flex:1;background:rgba(255,255,255,.18)}.meta .bar i{background:var(--ok)}
+.ctrl{width:min(100%,680px);margin-top:14px;display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:10px}
+.ctrl .btn{min-height:58px}
+.tools{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
+.hint{margin:16px 0 0;text-align:center;font-size:13px;color:var(--on2)}
+@media (hover:none){.hint{display:none}}
+@media (max-width:480px){.ctrl{gap:8px}.ctrl .btn{flex-direction:column;gap:3px;padding:6px 4px;min-height:64px}}
+
+/* the card */
+.kk{position:relative;aspect-ratio:1.5;transform-style:preserve-3d;transition:transform var(--flip) cubic-bezier(.3,.75,.25,1.12)}
+.face{position:absolute;inset:0;display:flex;overflow:hidden;border-radius:10px;background:var(--paper);color:var(--ink);box-shadow:var(--shadow);-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.back{flex-direction:column;transform:rotateY(180deg)}
+.ax-x .back{transform:rotateX(180deg)}
+.txt{margin:auto;max-height:100%;overflow:auto;padding:6cqi 7cqi;text-align:center;font:400 var(--fs)/1.2 var(--hand);white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:balance}
+.s1{--fs:min(11cqi,72px)}.s2{--fs:min(7.4cqi,46px)}.s3{--fs:min(5.6cqi,34px)}.s4{--fs:min(4.5cqi,28px)}
+.bhead{flex:none;display:flex;align-items:flex-end;height:min(13cqi,80px);padding:0 6cqi 1.4cqi;border-bottom:2px solid var(--red);font:400 min(3.8cqi,20px)/1.2 var(--hand);color:var(--ink2)}
+.bhead span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bbody{--L:min(8.2cqi,50px);flex:1;overflow:auto;padding:calc(var(--L)*.3) 6cqi var(--L);font:400 calc(var(--L)*.64)/var(--L) var(--hand);white-space:pre-wrap;overflow-wrap:anywhere}
+.bbody.m{--L:clamp(23px,7cqi,42px)}.bbody.l{--L:clamp(22px,6cqi,36px)}
+.face.more::after{content:'';position:absolute;left:0;right:0;bottom:0;height:34px;border-radius:0 0 10px 10px;background:linear-gradient(rgba(255,255,255,0),var(--paper));pointer-events:none}
+.lined .bbody{background:repeating-linear-gradient(transparent 0,transparent calc(var(--L) - 1px),var(--rule) calc(var(--L) - 1px),var(--rule) var(--L));background-attachment:local}
+@media (prefers-reduced-motion:reduce){.kk,.back,.ax-x .back{transform:none!important}.kk:not(.on) .back,.kk.on .front{visibility:hidden}}
+
+/* grid */
+.gbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:22px;color:var(--on2)}
+.grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,clamp(148px,22vw,250px)),1fr));gap:clamp(12px,2vw,22px)}
+.cell{container-type:inline-size;perspective:1100px;cursor:pointer;border-radius:10px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+
+/* done */
+.done{width:min(100%,680px);background:var(--paper);color:var(--ink);border-radius:10px;padding:clamp(20px,5vw,36px);box-shadow:var(--shadow);display:grid;gap:14px}
+.done h2{font:400 40px/1.05 var(--hand);padding-bottom:10px;border-bottom:2px solid var(--red)}
+.done p{margin:0}
+
+/* editor */
+.ed-head{display:grid;gap:8px;padding:18px;border-radius:10px;background:var(--paper);color:var(--ink);box-shadow:var(--shadow)}
+.lbl{font-size:13px;color:var(--ink2);font-weight:700}
+.name-in{width:100%;padding:2px 0 6px;margin-bottom:10px;border:0;border-bottom:2px solid var(--red);border-radius:0;background:none;font:400 32px/1.2 var(--hand);color:var(--ink)}
+.name-in:focus{outline:none;background:rgba(255,228,90,.35)}
+.sw{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.sw button{width:44px;height:44px;border-radius:50%;border:2px solid rgba(28,34,48,.22);background:var(--c);cursor:pointer}
+.sw [aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 3px var(--paper)}
+.sub{font-size:22px;margin:34px 0 14px}
+.rows{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.row{display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,1fr) auto;gap:14px;align-items:start;padding:12px 12px 14px 8px;border-radius:8px;background:var(--paper);color:var(--ink);box-shadow:0 6px 18px -10px rgba(0,8,40,.6)}
+.num{padding-top:30px;text-align:right;font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.row label{display:grid;gap:2px;font-size:13px;color:var(--ink2);font-weight:700}
+.row textarea{width:100%;min-height:44px;padding:6px 4px;border:0;border-bottom:1.5px solid var(--rule);border-radius:0;background:transparent;resize:none;overflow:hidden;font:400 19px/1.4 var(--hand);color:var(--ink);field-sizing:content}
+.row textarea:focus{outline:none;border-bottom-color:var(--red);background:rgba(255,228,90,.35)}
+.racts{display:flex;flex-direction:column;gap:6px}
+.dot{width:44px;height:44px;border-radius:50%;border:2px dashed rgba(28,34,48,.4);background:var(--c);cursor:pointer}
+.dot.own{border-style:solid;border-color:var(--ink)}
+.add{margin-top:14px}
+.bulkbox{margin-top:26px;padding:2px 16px;border-radius:12px;background:var(--chip)}
+.bulkbox summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.bulkbox[open]{padding-bottom:16px}
+.bulkbox p{margin:0 0 10px;color:var(--on2);max-width:62ch}
+.field{display:block;width:100%;padding:10px 12px;margin-bottom:10px;border:1.5px solid rgba(28,34,48,.22);border-radius:10px;background:#fff;color:var(--ink);font:16px/1.45 var(--ui)}
+.note{margin:18px 0 0;font-size:13px;color:var(--on2)}
+@media (max-width:600px){.row{grid-template-columns:minmax(0,1fr) auto;padding-left:14px}.row .num{display:none}.row label:nth-of-type(2){grid-row:2}.racts{grid-row:1/3;grid-column:2}}
+
+/* dialog + toast */
+dialog{width:min(560px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:16px;background:var(--paper);color:var(--ink);box-shadow:0 30px 80px -20px rgba(0,8,40,.7)}
+dialog::backdrop{background:rgba(5,12,40,.6)}
+.dlg{display:grid;gap:16px;padding:18px 20px 22px}
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dlg h2{font-size:22px}.dlg h3{font-size:16px}
+.dlg p{margin:0;color:var(--ink2)}
+.pv{width:min(100%,300px);justify-self:center}
+.opt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px}
+.opt>span{font-weight:700}
+.opts{display:grid;gap:12px}
+.data{display:grid;gap:10px;padding-top:16px;border-top:1px solid rgba(28,34,48,.12)}
+@media (max-width:600px){dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:18px 18px 0 0;max-height:92dvh}}
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));z-index:50;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 24px);padding:8px 8px 8px 16px;border-radius:12px;background:var(--paper);color:var(--ink);font-weight:700;box-shadow:0 16px 40px -12px rgba(0,8,40,.7)}
+.toast[hidden]{display:none}
+.toast span{padding:6px 0}
+</style>
+</head>
+<body>
+<header class="top">
+ <a class="brand" href="#"><svg viewBox="0 0 34 24" aria-hidden="true"><rect x="1" y="1" width="32" height="22" rx="3" fill="#fffef8"/><path d="M1 8h32" stroke="#e4574e" stroke-width="2"/><path d="M6 14h22M6 19h14" stroke="#a3c0e8" stroke-width="1.6"/></svg>Karteikasten</a>
+ <button class="btn icon" id="openSettings" aria-label="Einstellungen" title="Einstellungen"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></svg></span></button>
+</header>
+<main id="app"><p>Lade Karteikasten …</p></main>
+<dialog id="dlg"></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s);
+const app=$('#app'),dlg=$('#dlg'),toastEl=$('#toast');
+const KEY='karteikasten.v1';
+const PAPERS=[['weiss','Weiss','#fffef8'],['gelb','Gelb','#fff1a6'],['rosa','Rosa','#ffd3dd'],['mint','Mint','#cdf2d6'],['himmel','Himmel','#d0e4ff'],['lila','Lila','#e4d8ff'],['orange','Orange','#ffd9b3']];
+const pp=id=>PAPERS.find(p=>p[0]===id)||PAPERS[0];
+const paper=id=>pp(id)[2];
+const DEF={font:'hand',axis:'y',speed:'normal',lines:true,start:'front',shuffle:false,view:'single'};
+const uid=()=>Math.random().toString(36).slice(2,10);
+const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FS=window.CSS&&CSS.supports&&CSS.supports('field-sizing','content');
+const ICONS={back:'<path d="M15 5l-7 7 7 7"/>',pencil:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',shuffle:'<path d="M3 7h3c5 0 6 10 11 10h4M3 17h3c2 0 3-1 4-3M14 10c1-2 2-3 3-3h4"/><path d="M18 4l3 3-3 3M18 14l3 3-3 3"/>',undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',plus:'<path d="M12 5v14M5 12h14"/>',trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',share:'<path d="M12 4v11M8 8l4-4 4 4M5 13v6h14v-6"/>',flip:'<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M20 4v5h-5M4 20v-5h5"/>',check:'<path d="M5 12.5l4.5 4.5L19 7"/>',again:'<path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/>',import:'<path d="M12 4v11M8 11l4 4 4-4M5 19h14"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>'};
+
+function h(t,a,...kids){
+ const e=document.createElement(t);
+ for(const[n,v]of Object.entries(a||{})){
+  if(v==null)continue;
+  if(v===false){if(n.startsWith('aria-'))e.setAttribute(n,'false');continue}
+  if(n.startsWith('on')&&typeof v==='function')e.addEventListener(n.slice(2),v);
+  else if(n==='class')e.className=v;
+  else if(n==='style')e.style.cssText=v;
+  else e.setAttribute(n,v===true?(n.startsWith('aria-')?'true':''):v);
+ }
+ for(const k of kids.flat()){if(k==null||k===false)continue;e.append(k.nodeType?k:document.createTextNode(k))}
+ return e;
+}
+function icon(n){const s=h('span',{class:'ic'});s.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;return s}
+const plural=(k,one,many)=>k===1?`1 ${one}`:`${k} ${many}`;
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const sizeCls=t=>{t=t||'';const l=t.length+(t.split('\n').length-1)*18;return l<=14?'s1':l<=46?'s2':l<=120?'s3':'s4'};
+const backCls=t=>{t=t||'';const l=t.length+(t.split('\n').length-1)*24;return l<=200?'':l<=340?' m':' l'};
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+
+/* data */
+const mk=(front,back,color=null)=>({id:uid(),front,back,color,known:false});
+const nonEmpty=c=>c.front.trim()||c.back.trim();
+const SEED_V=1;
+const SEED=[["Block 1: Grundlagen","himmel",[["Block 1: Welche Lernziele musst du können?","1.1 Ziele und Grundlagen des Wirtschaftens erklären, Mikro- und Makroökonomie unterscheiden\n1.2 Ziele, Mittel, Träger und Grenzen der Wirtschaftspolitik in der Schweiz kennen\n1.3 Produktionsfaktoren Arbeit, Boden, Kapital, Wissen erklären\n1.4 Produktivität, Wirtschaftlichkeit, Maximum-, Minimum-, Optimumprinzip, Opportunitätskosten anwenden\n1.5 Freie Marktwirtschaft, soziale Marktwirtschaft und Planwirtschaft vergleichen"],["Womit beschäftigt sich die Volkswirtschaftslehre?","Wie die Gesellschaft mit ihren knappen Ressourcen umgeht, um möglichst viele Bedürfnisse zu befriedigen.\n\nLernziel 1.1: Ziele und Grundlagen des Wirtschaftens, Mikro- und Makroökonomie"],["Welches Gesamtziel verfolgt die Volkswirtschaft?","Optimale Allokation der knappen Ressourcen zur bestmöglichen Befriedigung der Bedürfnisse.\n\nLernziel 1.1: Ziele und Grundlagen des Wirtschaftens, Mikro- und Makroökonomie"],["Welche zentrale Frage steht in der VWL im Mittelpunkt?","WAS wird WIE und FÜR WEN produziert?\n\nLernziel 1.1: Ziele und Grundlagen des Wirtschaftens, Mikro- und Makroökonomie"],["Wer sind die 5 Akteure der Volkswirtschaft?","Private Haushalte\nUnternehmen\nBanken\nStaat (Bund, Kantone, Gemeinden)\nAusland (Importe und Exporte)\n\nLernziel 1.1: Ziele und Grundlagen des Wirtschaftens, Mikro- und Makroökonomie"],["Welches Gegensatz-Paar ist der Grund, warum wir wirtschaften müssen?","Unbegrenzte Bedürfnisse gegenüber der Knappheit an Gütern.\n\nLernziel 1.1: Ziele und Grundlagen des Wirtschaftens, Mikro- und Makroökonomie"],["Welche 3 Teilgebiete hat die Volkswirtschaftslehre?","Mikroökonomie, Makroökonomie und Wirtschaftspolitik.\n\nLernziel 1.1: Ziele und Grundlagen des Wirtschaftens, Mikro- und Makroökonomie"],["Was untersucht die Mikroökonomie? Nenne ein Beispiel.","Kleine Zusammenhänge (bottom up), z.B. Beziehungen zwischen Haushalten und Unternehmen, wie sich Preise im Markt bilden.\nBeispiel: Welchen Umsatz hat ein einzelnes Unternehmen? Wie hoch sind Konsum und Schulden eines Haushalts?\n\nLernziel 1.1: Ziele und Grundlagen des Wirtschaftens, Mikro- und Makroökonomie"],["Was untersucht die Makroökonomie? Nenne ein Beispiel.","Gesamtwirtschaftliche Zusammenhänge (top down), z.B. Volkseinkommen, Wirtschaftswachstum, Arbeitslosigkeit, Exporte und Importe, Wechselkurse.\nMärkte: Gütermarkt, Arbeitsmarkt, Geldmarkt.\nBeispiel: Konsum und Schulden aller Schweizer Haushalte.\n\nLernziel 1.1: Ziele und Grundlagen des Wirtschaftens, Mikro- und Makroökonomie"],["Womit befasst sich die Wirtschaftspolitik?","Mit der Gestaltung der Wirtschaftsordnung und der wirtschaftlichen Abläufe durch den Staat, z.B. über Steuerpolitik, Geldpolitik, Sozialpolitik.\n\nLernziel 1.1: Ziele und Grundlagen des Wirtschaftens, Mikro- und Makroökonomie"],["Nenne die 5 Stufen der Maslow-Pyramide von unten nach oben, mit Beispiel.","1 Grund- und Existenzbedürfnisse: Essen, Trinken, Schlafen\n2 Sicherheit: festes Einkommen, medizinische Versorgung\n3 Soziale Bedürfnisse: Familie, Verein\n4 Anerkennung und Wertschätzung: Geld, Ferrari, «Klassenbester»\n5 Selbstverwirklichung: eigene Band gründen, Ehrenamt\n\nLernziel 1.1: Ziele und Grundlagen des Wirtschaftens, Mikro- und Makroökonomie"],["Was ist der Unterschied zwischen Defizit- und Wachstumsbedürfnissen?","Laut Grafik: Stufen 1 bis 3 sind Defizitbedürfnisse, Stufen 4 und 5 Wachstumsbedürfnisse.\nDefizitbedürfnisse entstehen aus einem Mangel. Sind sie befriedigt, sinkt die Motivation wieder. Fehlen sie, gibt es Unruhe, Angst, Frustration.\nWachstumsbedürfnisse beruhen auf dem Wunsch nach Entfaltung. Ihre Befriedigung steigert die Motivation weiter.\nAchtung: Im Text neben der Grafik zählt Anerkennung (Stufe 4) zu den Defizitbedürfnissen. Beim Dozenten nachfragen, was gilt.\n\nLernziel 1.1: Ziele und Grundlagen des Wirtschaftens, Mikro- und Makroökonomie"],["Macht mehr Bedürfnisbefriedigung automatisch glücklicher?","Nein. Glück braucht Zufriedenheit, und die hängt auch davon ab, wie viele Bedürfnisse man hat. Viele Bedürfnisse wie Liebe, Zugehörigkeit oder Anerkennung kann man nicht mit Geld kaufen.\nZudem setzt die Pyramide westliches Statusdenken voraus, das nicht in allen Kulturen gilt.\n\nLernziel 1.1: Ziele und Grundlagen des Wirtschaftens, Mikro- und Makroökonomie"],["Wie werden Güter eingeteilt?","Freie Güter und wirtschaftliche Güter.\nWirtschaftliche Güter: Waren (Sachgüter) und Dienstleistungen.\nWaren: Konsumgüter oder Investitionsgüter (z.B. Produktionsmaschinen).\nKonsumgüter: Gebrauchsgüter (z.B. Möbel) oder Verbrauchsgüter (z.B. Lebensmittel).\n\nLernziel 1.1: Ziele und Grundlagen des Wirtschaftens, Mikro- und Makroökonomie"],["Was ist das magische Sechseck? Nenne die 6 Ziele.","Die Ziele der Wirtschaftspolitik, sozusagen das Pflichtenheft der Regierung:\nWirtschaftswachstum\nVollbeschäftigung\nPreisstabilität\nSozialer Ausgleich\nAussenwirtschaftliches Gleichgewicht\nUmweltschutz\n\nLernziel 1.2: Ziele, Mittel, Träger und Grenzen der Wirtschaftspolitik"],["Was bedeutet jedes der 6 Ziele im magischen Sechseck?","Wachstum: bessere Versorgung mit Waren und Dienstleistungen\nVollbeschäftigung: Arbeitslosigkeit vermeiden\nPreisstabilität: Inflation und Deflation vermeiden\nSozialer Ausgleich: gerechte Einkommens- und Vermögensverteilung\nAussenwirtschaftliches Gleichgewicht: Wert der Importe = Wert der Exporte\nUmweltschutz: natürliche Lebensgrundlagen erhalten\n\nLernziel 1.2: Ziele, Mittel, Träger und Grenzen der Wirtschaftspolitik"],["Wann gilt Vollbeschäftigung, wann Preisstabilität?","Vollbeschäftigung: Arbeitslosenquote höchstens 2% oder Summe der Arbeitslosen höchstens so gross wie die Summe der offenen Stellen.\nPreisstabilität: Inflation zwischen 0 und höchstens 2%.\n\nLernziel 1.2: Ziele, Mittel, Träger und Grenzen der Wirtschaftspolitik"],["Welches Ziel kommt beim magischen 7-Eck dazu?","Ausgeglichener Staatshaushalt.\n\nLernziel 1.2: Ziele, Mittel, Träger und Grenzen der Wirtschaftspolitik"],["Welche Ziele werden in der Schweiz ähnlich stark gewichtet?","Vollbeschäftigung, Preisstabilität, Wirtschaftswachstum und sozialer Ausgleich.\n\nLernziel 1.2: Ziele, Mittel, Träger und Grenzen der Wirtschaftspolitik"],["Zielkonflikt, Zielharmonie, Zielneutralität: Was heisst das? Je ein Beispiel.","Zielkonflikt (trade-off): Ein Ziel behindert ein anderes. Bsp: Wachstum und Preisstabilität.\nZielharmonie: Ein Ziel unterstützt ein anderes. Bsp: Wachstum und Vollbeschäftigung.\nZielneutralität: kein Einfluss. Bsp: sozialer Ausgleich und Umweltschutz.\n\nLernziel 1.2: Ziele, Mittel, Träger und Grenzen der Wirtschaftspolitik"],["Welche Zielbeziehung? Wachstum und Umweltschutz, Umweltschutz und Vollbeschäftigung, Vollbeschäftigung und sozialer Ausgleich, Preisstabilität und sozialer Ausgleich.","Wachstum und Umweltschutz: Konflikt\nUmweltschutz und Vollbeschäftigung: Konflikt\nVollbeschäftigung und sozialer Ausgleich: Harmonie\nPreisstabilität und sozialer Ausgleich: Harmonie\nJe nach Begründung: Vollbeschäftigung und aussenw. Gleichgewicht (Neutralität, Konflikt oder Harmonie), Umweltschutz und Preisstabilität (Neutralität oder Konflikt)\n\nLernziel 1.2: Ziele, Mittel, Träger und Grenzen der Wirtschaftspolitik"],["Ziel Wirtschaftswachstum: Mittel, Träger, Grenzen?","Mittel: Deregulierung, Steuer-, Bildungs-, Struktur- und Konjunkturpolitik\nTräger: politische Entscheidungsträger (Bundesrat, Nationalrat, Ständerat, Kantonsregierungen und -parlamente, Volk über Abstimmungen)\nGrenzen: Umweltverschmutzung, hoher Ressourcenverbrauch\n\nLernziel 1.2: Ziele, Mittel, Träger und Grenzen der Wirtschaftspolitik"],["Ziel Vollbeschäftigung: Mittel, Träger, Grenzen?","Mittel: Struktur-, Konjunktur-, Bildungs- und Arbeitsmarktpolitik\nTräger: politische Entscheidungsträger\nGrenzen: Problem der Strukturerhaltung, hoher finanzieller Aufwand\n\nLernziel 1.2: Ziele, Mittel, Träger und Grenzen der Wirtschaftspolitik"],["Ziel Preisstabilität: Mittel, Träger, Grenzen?","Mittel: Geldpolitik\nTräger: Schweizerische Nationalbank (SNB)\nGrenzen: negative Auswirkungen auf die Konjunktur möglich\n\nLernziel 1.2: Ziele, Mittel, Träger und Grenzen der Wirtschaftspolitik"],["Ziel sozialer Ausgleich: Mittel, Träger, Grenzen?","Mittel: Sozialversicherungen, Sozialhilfe, Arbeitsschutz, Konsumentenschutz\nTräger: politische Entscheidungsträger\nGrenzen: hoher finanzieller Aufwand und starke Umverteilung\n\nLernziel 1.2: Ziele, Mittel, Träger und Grenzen der Wirtschaftspolitik"],["Ziel Umweltschutz: Mittel, Träger, Grenzen?","Mittel: Umweltpolitik\nTräger: politische Entscheidungsträger\nGrenzen: Umweltgesetze können Unternehmen finanziell stark belasten, Massnahmen wirken oft nur global\n\nLernziel 1.2: Ziele, Mittel, Träger und Grenzen der Wirtschaftspolitik"],["Ziel aussenwirtschaftliches Gleichgewicht: Mittel, Träger, Grenzen?","Mittel: Aussenwirtschaftspolitik\nTräger: Freihandelsabkommen, internationale Wirtschaftsorganisationen, exportorientierte Unternehmen, SNB (Wechselkurs)\nGrenzen: Wirtschaftsstruktur, Produktivität, Staatsverschuldung, Preisstabilität\n\nLernziel 1.2: Ziele, Mittel, Träger und Grenzen der Wirtschaftspolitik"],["Welche 4 Produktionsfaktoren gibt es und was gehört dazu?","Arbeit: menschliche Arbeitskraft, körperlich oder geistig\nBoden: Nutzfläche und Rohstoffe, inkl. Natur und Umwelt\nKapital: Realkapital (Gebäude, Maschinen), Finanzkapital (Bankguthaben, Anleihen, Bargeld), Humankapital (Qualifikation, Motivation)\nWissen: Können, Fähigkeiten, Fertigkeiten, Technologien\n\nLernziel 1.3: Produktionsfaktoren und ihre Bedeutung für die Schweiz"],["Wie verteilen sich die Erwerbstätigen der Schweiz auf die 3 Sektoren?","Primärsektor (Landwirtschaft): ca. 2%\nSekundärsektor (Industrie): ca. 20%\nTertiärsektor (Dienstleistungen): ca. 78%\nDer Dienstleistungsanteil wächst seit Jahren.\n\nLernziel 1.3: Produktionsfaktoren und ihre Bedeutung für die Schweiz"],["Welche Produktionsfaktoren sind für die Schweiz besonders wichtig?","Wissen und Humankapital, z.B. dank der dualen Berufsbildung. Die Arbeit liegt zu ca. 78% im Dienstleistungssektor. Boden und Rohstoffe sind in der Schweiz knapp.\n(Ergänzt, steht so nicht in den Folien)\n\nLernziel 1.3: Produktionsfaktoren und ihre Bedeutung für die Schweiz"],["Maximum-, Minimum- und Optimumprinzip: Erkläre mit Beispiel.","Maximum: mit gegebenen Mitteln maximalen Erfolg erzielen. Bsp: mit CHF 1000 den bestmöglichen Laptop kaufen.\nMinimum: ein vorgegebenes Ziel mit minimalem Mitteleinsatz erreichen. Bsp: Laptop mit vorgegebenen Leistungsdaten zum günstigsten Preis.\nOptimum: Verhältnis von Ergebnis zu Einsatz möglichst gut. Bsp: beste Leistung zum günstigsten Preis abwägen.\n\nLernziel 1.4: Grundbegriffe anwenden"],["Was sind Opportunitätskosten?","«Verzichtskosten»: der Wert der besten nicht gewählten Alternative. Weil Ressourcen knapp sind, bedeutet jede Entscheidung für etwas einen Verzicht auf etwas anderes.\n\nLernziel 1.4: Grundbegriffe anwenden"],["Rechnung: 3 Jahre Studium mit 80% Pensum statt 100% (100% = CHF 6000 pro Monat). Opportunitätskosten?","Lohneinbusse pro Monat: 6000 − 4800 = 1200\n1200 × 36 Monate = CHF 43'200\nDer spätere Mehrlohn nach dem Studium ist künftiger Nutzen und gehört NICHT zu den Opportunitätskosten.\n\nLernziel 1.4: Grundbegriffe anwenden"],["Ein Investor wählt die sichere Anlage mit 5% statt der riskanten mit erwarteten 8%. Opportunitätskosten?","Die Differenz von 3% zwischen den beiden Optionen (Lösung laut Folie).\n\nLernziel 1.4: Grundbegriffe anwenden"],["Formel für Produktivität und Arbeitsproduktivität?","Produktivität = Output / Input (Mengenverhältnis Resultat zu eingesetzten Produktionsfaktoren)\nArbeitsproduktivität = Ausbringungsmenge / eingesetzte Arbeitsstunden\n\nLernziel 1.4: Grundbegriffe anwenden"],["Formel für Wirtschaftlichkeit? Was sagt sie aus?","Wirtschaftlichkeit = Ertrag / Aufwand\nKosten-Nutzen-Relation, also ein Mass für Effizienz. Ist der Wert grösser als 1, ist es wirtschaftlich.\n\nLernziel 1.4: Grundbegriffe anwenden"],["Werkstatt: 1200 Flaschen in 150 Std., Lohn CHF 28 pro Std., übrige Kosten CHF 2500, Verkauf CHF 18 pro Flasche. Arbeitsproduktivität und Wirtschaftlichkeit?","Arbeitsproduktivität: 1200 / 150 = 8 Flaschen pro Stunde\nErtrag: 1200 × 18 = 21'600\nAufwand: 2500 + 150 × 28 = 6700\nWirtschaftlichkeit: 21'600 / 6700 = 3.22\nGrösser als 1, also wirtschaftlich. (Übung aus Block 6)\n\nLernziel 1.4: Grundbegriffe anwenden"],["Freie Marktwirtschaft: Kennzeichen, Vorteile, Nachteile?","Kennzeichen: Unternehmen entscheiden frei über die Produktion. Freier Marktzutritt, freier Wettbewerb, Privateigentum.\nVorteile: Es wird angeboten, was die Nachfrager wollen. Effiziente Nutzung der Produktionsmittel.\nNachteile: keine gleichen Startbedingungen, Wirtschaftsschwankungen, Instabilität.\n\nLernziel 1.5: Wirtschaftssysteme vergleichen"],["Planwirtschaft: Kennzeichen, Vorteile, Nachteile?","Kennzeichen: Eine staatliche Planungsbehörde plant die Produktion. Kein Markt, kein Wettbewerb, Staatseigentum.\nVorteile: Produktion wird dem ermittelten Bedarf angepasst, keine Überproduktion.\nNachteile: Den Bedarf aller Güter im Voraus festzulegen ist unmöglich. Wohlstandseinbussen.\n\nLernziel 1.5: Wirtschaftssysteme vergleichen"],["Was ist die soziale Marktwirtschaft der Schweiz?","Eine Mischform zwischen freier Marktwirtschaft und Planwirtschaft, näher bei der freien Marktwirtschaft. Der Staat greift ein, um die Nachteile der freien Marktwirtschaft zu korrigieren.\n\nLernziel 1.5: Wirtschaftssysteme vergleichen"]]],["Block 2: Angebot & Nachfrage","gelb",[["Block 2: Welche Lernziele musst du können?","2.1 Preisbildung im Preis-Mengen-Diagramm verstehen, Staatseingriffe einschätzen und zeichnen\n2.2 Preiselastizitäten berechnen und ihre Wirkung abschätzen\n2.3 Angebot und Nachfrage auf Güter- und Faktormärkte anwenden (Arbeit, Kapital, Immobilien)\n2.4 Grenzkosten anwenden\n2.5 Marktformen abgrenzen und ihre Preismacht erklären"],["Wie verläuft die Nachfragekurve und warum?","Fallend (negative Steigung): Je höher der Preis, desto kleiner die nachgefragte Menge.\nSie ist die Summe der Nachfrage aller Marktteilnehmer und hängt auch davon ab, ob es billigere Ersatzprodukte gibt.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Wie verläuft die Angebotskurve und warum? (Gesetz des Angebots)","Steigend (positive Steigung): Je höher der Preis, desto mehr wird angeboten.\nHohe Preise bedeuten hohe Margen, also mehr Anbieter. Sinken die Preise, können einzelne Hersteller ihre (Grenz-)Kosten nicht mehr decken und steigen aus.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Was ist der Gleichgewichtspreis?","Der Schnittpunkt von Angebots- und Nachfragekurve. Zu diesem Preis wird gleich viel angeboten wie nachgefragt. «Market clearing price», weil alles Angebotene verkauft wird.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Angebotsüberhang und Nachfrageüberhang: Was passiert mit dem Preis?","Angebotsüberhang: Nachfrage kleiner als Angebot, der Markt senkt den Preis.\nNachfrageüberhang: Nachfrage grösser als Angebot, der Preis steigt.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Was meint Adam Smith mit der «unsichtbaren Hand»?","Wenn alle im Wettbewerb ihre eigenen Ziele verfolgen, koordinieren Preise und Märkte das Handeln so, dass die knappen Ressourcen tendenziell effizient eingesetzt werden. Güter fliessen dorthin, wo sie am meisten gefragt und am knappsten sind.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Bewegung auf der Kurve oder Verschiebung der Kurve: Was ist der Unterschied?","Ändert sich nur der Preis des Gutes selbst: Bewegung auf der Kurve.\nÄndert sich ein äusserer Faktor, der auf keiner Achse steht (z.B. Bevölkerung, Einkommen): Die ganze Kurve verschiebt sich, bei jedem Preis wird mehr oder weniger nachgefragt bzw. angeboten.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Wann verschiebt sich die Nachfragekurve?","Wenn sich ändern:\nEinkommen\nBevölkerungszahl\nTrends\nPreise von Substitutionsgütern\nPreise von Komplementärgütern\nArbeitslosigkeit\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Substitute und Komplemente: Wie wirkt eine Preisänderung? Je ein Beispiel.","Substitut: Margarine wird teurer, also mehr Butter gefragt. Rechtsverschiebung der Butternachfrage.\nKomplement: Kaffee wird teurer, also weniger Kaffeerahm gefragt. Linksverschiebung der Kaffeerahmnachfrage.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Inferiore und superiore Güter: Was ist der Unterschied?","Inferior: Einkommen steigt, Nachfrage sinkt (z.B. Kartoffeln, Lachsersatz). Linksverschiebung.\nSuperior: Einkommen steigt, Nachfrage steigt (z.B. Kaviar). Rechtsverschiebung.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Wann verschiebt sich die Angebotskurve?","Wenn sich ändern:\nProduktionskosten\näussere Einflüsse (z.B. gutes Erntejahr)\nProduktionsverfahren, Technologie\nZukunftserwartungen der Produzenten\nnatürliche und soziale Faktoren (z.B. Erdbeben)\nSteuern\nSubventionen\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Die Bevölkerung wächst. Was passiert mit Gleichgewichtspreis und -menge?","Die Nachfragekurve verschiebt sich nach rechts. Preis steigt, Menge steigt.\nBeispiel Folie: Preis von CHF 3 auf 4, Menge von 300'000 auf 400'000 Stück.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Eine neue Technologie senkt die Produktionskosten. Was passiert?","Die Angebotskurve verschiebt sich nach rechts. Der Gleichgewichtspreis sinkt, die Menge steigt.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Ein Unwetter führt zu einem Ernteausfall. Was passiert?","Die Angebotskurve verschiebt sich nach links. Der Preis steigt, die Menge sinkt.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Der Butterpreis steigt. Was passiert mit der Butternachfragekurve?","Nichts mit der Kurve: Es ist eine Bewegung auf der Kurve nach oben, keine Verschiebung.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Butter ist ein Substitut für Margarine. Der Margarinepreis steigt. Wirkung auf den Buttermarkt?","Rechtsverschiebung der Butternachfrage, weil Butter relativ billiger geworden ist.\nMarktergebnis: Preis steigt, angebotene und nachgefragte Menge steigen.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Kaviar ist ein superiores Gut. Die Einkommen sinken. Wirkung?","Linksverschiebung der Kaviarnachfrage.\nMarktergebnis: Preis sinkt, Menge sinkt.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Tee ist ein Substitut für Kaffee. Der Teepreis sinkt. Wirkung auf den Markt für Kaffeefilter?","Es wird weniger Kaffee getrunken, also braucht es weniger Filter. Linksverschiebung der Kaffeefilternachfrage.\nMarktergebnis: Preis sinkt, Menge sinkt.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Die Arbeiter der Autoindustrie erhalten mehr Lohn (oder die Energiepreise steigen). Wirkung auf das Autoangebot?","Höhere Kosten: Bei jedem Preis wird weniger angeboten, Linksverschiebung des Angebots.\nMarktergebnis: Preis steigt, Menge sinkt.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Aluminium wird billiger und die Autoproduktion produktiver. Wirkung?","Tiefere Stückkosten: Bei jedem Preis wird mehr angeboten, Rechtsverschiebung des Angebots.\nMarktergebnis: Preis sinkt, Menge steigt.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Der Maispreis steigt (oder Mais wird vom Staat subventioniert). Wirkung auf das Weizenangebot?","Die Bauern steigen auf Mais um. Linksverschiebung des Weizenangebots.\nMarktergebnis: Weizenpreis steigt, Menge sinkt.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Platin: In Südafrika schliessen Minen wegen Streiks und Kosten. Wirkung?","Linksverschiebung des Angebots. Preis steigt (auf 2300 US-$), Menge sinkt.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Platin: 2009 Rezession, die Autoindustrie braucht weniger Platin. Wirkung?","Linksverschiebung der Nachfrage. Preis sinkt, Menge sinkt.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Lachsersatz ist ein inferiores Gut. Die Einkommen sinken. Wirkung?","Rechtsverschiebung der Nachfrage nach Lachsersatz. Preis steigt, Menge steigt.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Mindestpreis: Wo liegt er, was bewirkt er, wen schützt er?","Er liegt ÜBER dem Gleichgewichtspreis (Untergrenze).\nEr führt zu einem Angebotsüberschuss (Angebot grösser als Nachfrage).\nEr dient dem Schutz der Anbieter.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Höchstpreis: Wo liegt er und was bewirkt er?","Er liegt UNTER dem Gleichgewichtspreis (Obergrenze, «Deckelung»).\nEr führt zu einem Nachfrageüberschuss: Wenige profitieren, viele erhalten nichts.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Wie wirkt eine Mengensteuer, z.B. 2 € pro Taxifahrt?","Die Angebotskurve verschiebt sich um den Steuerbetrag nach oben.\nBeispiel: Fahrgäste zahlen 6 statt 5 €, die Fahrer erhalten netto 4 statt 5 €, die Menge sinkt von 10 auf 8 Mio. Fahrten. Die Steuer treibt einen Keil zwischen Käufer- und Verkäuferpreis.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Was ist die Steuerinzidenz?","Sie beantwortet, wer die Last einer Steuer tatsächlich trägt, nicht wer sie abliefert. Das hängt vom Verlauf der Kurven ab. Im Taxibeispiel tragen Käufer und Fahrer je 1 €.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Was bewirken indirekte Steuern und Subventionen für Anbieter?","Sie verschieben die Angebotskurve: eine Steuer nach oben bzw. links, eine Subvention nach unten bzw. rechts.\n\nLernziel 2.1: Preisbildung im Preis-Mengen-Diagramm und Staatseingriffe"],["Was misst die Preiselastizität der Nachfrage? Formel?","Wie stark die Nachfragemenge auf eine Preisänderung reagiert.\nPreiselastizität = prozentuale Änderung der Nachfragemenge / prozentuale Preisänderung\n\nLernziel 2.2: Preiselastizitäten"],["Wann ist die Nachfrage unelastisch, einheitselastisch, elastisch?","Zwischen 0 und kleiner als 1: unelastisch\nGenau 1: einheitselastisch\nGrösser als 1: elastisch\nSteile Kurve = unelastisch, flache Kurve = elastisch\nAuch das Angebot kann elastisch oder unelastisch sein.\n\nLernziel 2.2: Preiselastizitäten"],["Preis +10%. Nachfrage −5%, −10% oder −15%. Wie gross ist jeweils die Elastizität?","5 / 10 = 0.5: unelastisch\n10 / 10 = 1.0: einheitselastisch\n15 / 10 = 1.5: elastisch\n\nLernziel 2.2: Preiselastizitäten"],["Wovon hängt die Preiselastizität der Nachfrage ab?","Ersatzprodukte und deren Preise (Butter und Margarine)\nArt des Produkts (Luxus oder Alltag)\nAnteil des Preises am Einkommen\nZeithorizont: langfristig ist fast alles elastisch\nFlexibilität der Produzenten\n\nLernziel 2.2: Preiselastizitäten"],["Vollkommen unelastische Nachfrage: Was heisst das? Beispiele?","Elastizität = 0: Die Menge bleibt gleich, egal wie sich der Preis ändert. Ein theoretischer Grenzfall.\nNäherungsweise: Insulin, Notfallbehandlung, Suchtmittel bei starker Abhängigkeit, Trinkwasser in akuter Not.\n\nLernziel 2.2: Preiselastizitäten"],["Vollkommen elastische Nachfrage: Was heisst das? Beispiele?","Schon eine minimale Preiserhöhung lässt die Menge auf 0 fallen (waagrechte Kurve). Theoretischer Grenzfall.\nNäherungsweise: homogene Güter wie Weizen oder Rohzucker bei vollkommener Konkurrenz, perfekte Substitute im Online-Preisvergleich.\n\nLernziel 2.2: Preiselastizitäten"],["Wovon hängt die Preiselastizität des Angebots ab?","Verfügbarkeit der Inputs: leicht verfügbar heisst elastischer. Mobilfunkfrequenzen haben Elastizität 0.\nZeit: Langfristig ist das Angebot elastischer als kurzfristig (z.B. neue Ölquellen erschliessen).\n\nLernziel 2.2: Preiselastizitäten"],["Ölpreis steigt von 40 auf 60 USD, Nachfrage sinkt von 10 auf 8 Mio. Barrel pro Tag. Preiselastizität?","Menge −20%, Preis +50%\n−20% / 50% = −0.4, davon der Betrag: 0.4 (2/5)\nAlso unelastische Nachfrage.\n\nLernziel 2.2: Preiselastizitäten"],["Grillfest: Elastizität der Nachfrage 0.5, Klöpfer bisher CHF 5. Mehr Umsatz mit CHF 4 oder 6? Und der Gewinn?","Mit CHF 6. Bei unelastischer Nachfrage bringt eine Preiserhöhung mehr Umsatz.\nBei CHF 4 (−20%) steigt die Menge nur um 10% (1000 auf 1100 Stück), der Umsatz sinkt von 5000 auf 4400. Da mehr gegrillt werden muss, steigen die Kosten, der Gewinn sinkt also noch stärker.\n\nLernziel 2.2: Preiselastizitäten"],["Die Nachfrage nach Zigaretten ist vollkommen unelastisch. Was tut der Finanzminister?","Die Tabaksteuer erhöhen: Die Menge sinkt kaum, die Einnahmen steigen. Der Regierungschef verkauft das als gesundheitspolitische Massnahme.\n\nLernziel 2.2: Preiselastizitäten"],["Mindestlohn auf dem Arbeitsmarkt: Was bewirkt er?","Er ist ein Mindestpreis über dem Gleichgewichtslohn (Beispiel: CHF 4000 statt 3000).\nArbeitnehmer bieten mehr Arbeit an, Arbeitgeber fragen weniger nach. Der Angebotsüberschuss ist Arbeitslosigkeit.\n\nLernziel 2.3: Angebot und Nachfrage auf Güter- und Faktormärkten"],["Mietpreisdeckel in Berlin: Gleichgewicht 1000 €, Höchstpreis 800 €. Folgen?","Das Angebot sinkt auf 1.8 Mio. Wohnungen, die Nachfrage steigt auf 2.2 Mio. Dauerhafte Knappheit von 400'000 Wohnungen: Diese Haushalte bekommen keine Wohnung.\n\nLernziel 2.3: Angebot und Nachfrage auf Güter- und Faktormärkten"],["Mietpreisdeckel: Wie können Mieter und Vermieter trotzdem einen finanziellen Vorteil herausholen?","Mieter: die günstige Wohnung teurer untervermieten.\nVermieter: Zusatzzahlungen verlangen (z.B. Ablöse für Möbel), schwarz vermieten oder an Zahlungskräftige vergeben.\n(Mögliche Antworten, die Folie stellt nur die Frage.)\n(Ergänzt, steht so nicht in den Folien)\n\nLernziel 2.3: Angebot und Nachfrage auf Güter- und Faktormärkten"],["Was ist der «Preis» auf dem Arbeits-, Kapital- und Immobilienmarkt?","Arbeitsmarkt: der Lohn. Anbieter sind die Arbeitnehmer, Nachfrager die Arbeitgeber.\nKapitalmarkt: der Zins.\nImmobilienmarkt: die Miete bzw. der Immobilienpreis.\n(Ergänzt, steht so nicht in den Folien)\n\nLernziel 2.3: Angebot und Nachfrage auf Güter- und Faktormärkten"],["Was sind Grenzkosten?","Die Kosten für die Produktion einer zusätzlichen Einheit.\nWird die Produktion stark ausgeweitet, steigen sie: neue Maschinen, mehr Personal, Überstunden, mehr Management, mehr Verschleiss.\n\nLernziel 2.4: Grenzkosten anwenden"],["100 Stück kosten CHF 4000. Durchschnittskosten? Und was sind dann Grenzkosten?","Durchschnitt: 4000 / 100 = CHF 40 pro Stück.\nEin 101. Stück kostet meist viel weniger als 40, weil die Anlagen schon da sind. Diese Zusatzkosten sind die Grenzkosten.\n\nLernziel 2.4: Grenzkosten anwenden"],["100 Einheiten kosten 1000 Fr. Die 101. Einheit kostet 12 Fr. Grenzkosten der 101. Einheit?","12 Fr.\n\nLernziel 2.4: Grenzkosten anwenden"],["100 Einheiten kosten 1000 Fr., 101 Einheiten kosten insgesamt 1020 Fr. Grenzkosten der 101. Einheit?","1020 − 1000 = 20 Fr.\n\nLernziel 2.4: Grenzkosten anwenden"],["Warum hängt die Angebotskurve von den Grenzkosten ab?","Reicht die Kapazität nicht, braucht es für zusätzliche Einheiten zusätzliche Produktionsfaktoren, die Grenzkosten steigen. Anbieter produzieren mehr also nur zu höheren Preisen, darum steigt die Angebotskurve.\n\nLernziel 2.4: Grenzkosten anwenden"],["Was bestimmt die Marktform? Merkhilfe?","Die Anzahl der Anbieter und die Anzahl der Nachfrager.\nViele = Polypol\nWenige = Oligopol\nEiner = Monopol\n\nLernziel 2.5: Marktformen abgrenzen"],["Nenne je ein Beispiel: Polypol, Angebotsoligopol, Angebotsmonopol, Nachfragemonopol, bilaterales Monopol.","Polypol: Bäckereien\nAngebotsoligopol: Telekommunikation\nAngebotsmonopol: Briefpost bis 50 g\nNachfragemonopol: Militärkleidung\nBilaterales Monopol: Gewerkschaft und Arbeitgeberverband\n\nLernziel 2.5: Marktformen abgrenzen"],["Kennzeichen eines vollkommenen Marktes (Polypol)?","Keine Präferenzen der Konsumenten\nHomogene Güter (gleiche Qualität, gleicher Service)\nVollständige Transparenz\nFreier Marktzutritt\n\nLernziel 2.5: Marktformen abgrenzen"],["Polypol: Kennzeichen, Vorteile, Nachteile, Beispiele?","Viele Anbieter und Nachfrager, Anbieter sind Preisnehmer, starker Wettbewerb.\nVorteile: tiefe Preise, hohe Effizienz, grosse Auswahl.\nNachteile: geringe Margen, Preiskampf, Druck auf Qualität und Investitionen.\nBsp: Weizenmarkt, Coiffeure in Grossstädten, Händler auf Online-Marktplätzen.\n\nLernziel 2.5: Marktformen abgrenzen"],["Oligopol: Kennzeichen, Vorteile, Nachteile, Beispiele?","Wenige grosse Anbieter, viele Nachfrager, gegenseitige Abhängigkeit (strategisches Verhalten).\nVorteile: Skaleneffekte, eher stabile Preise und Qualität.\nNachteile: Gefahr von Preisabsprachen und Marktmacht, weniger Auswahl, höhere Preise als im Polypol.\nBsp: Mobilfunk, Airbus/Boeing (Duopol), Softdrinks.\n\nLernziel 2.5: Marktformen abgrenzen"],["Monopol: Kennzeichen, Vorteile, Nachteile, Beispiele?","Ein Anbieter, keine nahen Substitute, hohe Eintrittsbarrieren (Netze, Patente).\nVorteile: Grössenvorteile, einheitliche Standards, langfristige Investitionen.\nNachteile: höhere Preise, kleinere Mengen, wenig Innovation ohne Regulierung.\nBsp: Trinkwasserversorgung, Strassen, ÖV, patentiertes Medikament.\n\nLernziel 2.5: Marktformen abgrenzen"],["Wie stark kann ein Anbieter in Polypol, Oligopol und Monopol den Preis beeinflussen?","Polypol: kaum, er ist Preisnehmer.\nOligopol: begrenzt, er muss auf die Konkurrenz reagieren. Es besteht die Gefahr von Absprachen.\nMonopol: stark, ohne Regulierung verlangt er höhere Preise.\n\nLernziel 2.5: Marktformen abgrenzen"],["Welche Marktformen sind am häufigsten?","Angebotsoligopole (wenige Anbieter, viele Nachfrager) und monopolistische Konkurrenz (Produktdifferenzierung im Konkurrenzmarkt, z.B. Marken).\n\nLernziel 2.5: Marktformen abgrenzen"],["Was ist ein Kartell und warum ist es verboten?","Eine Absprache zwischen Konkurrenten, um den Wettbewerb zu beschränken, z.B. Preisabsprachen oder Marktaufteilung. In der Schweiz und der EU verboten (Kartellgesetz), weil sie zu höheren Preisen, weniger Auswahl und weniger Innovation führen.\nBsp: LKW-Kartell 1997 bis 2011, EU-Bussen von 2.3 Mia. €.\n\nLernziel 2.5: Marktformen abgrenzen"]]],["Block 3: Wirtschaftskreislauf & BIP","mint",[["Block 3: Welche Lernziele musst du können?","3.1 Sozialprodukt und Volkseinkommen im Wirtschaftskreislauf zeigen\n3.2 Sozialproduktbegriffe erklären und abgrenzen\n3.3 BIP auf 3 Arten berechnen, Komponenten nennen\n3.4 BIP und BNE unterscheiden, Volkseinkommen definieren\n3.5 Vermögensbildung und Finanzierungsquellen der Investitionen\n3.6 BIP als Wohlstandsindikator kritisch hinterfragen"],["Wie funktioniert der einfache Wirtschaftskreislauf?","Zwei Akteure: Haushalte und Unternehmen.\nGüterstrom: Haushalte geben Arbeit, Kapital, Boden, Wissen. Unternehmen liefern Güter (Waren und Dienstleistungen).\nGeldstrom: Unternehmen zahlen Lohn, Zins, Bodenrente, Gewinne. Haushalte bezahlen die Güter.\n\nLernziel 3.1: Sozialprodukt und Volkseinkommen im Wirtschaftskreislauf"],["Welche Akteure kommen im erweiterten Wirtschaftskreislauf dazu?","Staat, Banken, Ausland und die SNB.\n\nLernziel 3.1: Sozialprodukt und Volkseinkommen im Wirtschaftskreislauf"],["Welche Rolle haben Haushalte und Unternehmen im Kreislauf?","Haushalte: konsumieren Güter und stellen ihre Produktionsfaktoren zur Verfügung.\nUnternehmen: produzieren Güter mit diesen Faktoren, bezahlen die Faktoren und investieren.\n\nLernziel 3.1: Sozialprodukt und Volkseinkommen im Wirtschaftskreislauf"],["Welche Rolle hat der Staat im Kreislauf?","Konsumiert und investiert\nStellt öffentliche Güter bereit (ÖV, Strassen, Bildung, Sicherheit)\nGewährt Leistungen (Sozialhilfe, Direktzahlungen)\nVerteilt Einkommen um (AHV, ALV, IV)\nSetzt Rahmenbedingungen\nBetreibt Konjunktur- und Strukturpolitik\n\nLernziel 3.1: Sozialprodukt und Volkseinkommen im Wirtschaftskreislauf"],["Welche Rolle haben Banken und Ausland im Kreislauf?","Banken: sichern die Liquidität und vergeben Kredite. Das Sparen der Haushalte wird zu Unternehmens- und Privatkrediten (Hypotheken).\nAusland: Import und Export erweitern den Inlandmarkt, dazu Kapitalverkehr.\n\nLernziel 3.1: Sozialprodukt und Volkseinkommen im Wirtschaftskreislauf"],["Wo findest du Sozialprodukt und Volkseinkommen im Wirtschaftskreislauf?","Sozialprodukt (BIP): der Wert des Güterstroms, den die Unternehmen produzieren.\nVolkseinkommen: der Geldstrom an die Haushalte für ihre Produktionsfaktoren (Löhne, Zinsen, Gewinne, Bodenrenten).\nOhne Produktion kein Einkommen: Der Wert der Produktion führt in gleicher Höhe zu Einkommen.\n\nLernziel 3.1: Sozialprodukt und Volkseinkommen im Wirtschaftskreislauf"],["Wie ist das BIP definiert?","Marktwert aller für den Endverbrauch bestimmten Güter abzüglich Vorleistungen, die im Inland in einem bestimmten Zeitraum hergestellt werden (Inlandprinzip).\nAnders gesagt: die Summe aller Wertschöpfungen im Inland.\n\nLernziel 3.2: Sozialproduktbegriffe erklären und abgrenzen"],["Wald an Sägerei für 2000, Sägerei an Möbelhersteller für 5000, Tische für 9000 verkauft. Wertschöpfung?","Waldbesitzer: 2000\nSägerei: 5000 − 2000 = 3000\nMöbelhersteller: 9000 − 5000 = 4000\nTotal: 9000 = Wert des Endprodukts\n\nLernziel 3.2: Sozialproduktbegriffe erklären und abgrenzen"],["Warum ist der Produktionswert nicht gleich dem BIP?","Wegen der Mehrfachzählung der Vorleistungen. Beim BIP werden sie abgezogen.\n\nLernziel 3.2: Sozialproduktbegriffe erklären und abgrenzen"],["Bruttowertschöpfung, Nettowertschöpfung, Nettoinlandprodukt?","Bruttowertschöpfung = Produktionswert − Vorleistungen\nNettowertschöpfung = Bruttowertschöpfung − Abschreibungen\nNettoinlandprodukt = BIP − Abschreibungen\n\nLernziel 3.2: Sozialproduktbegriffe erklären und abgrenzen"],["Was ist die Wertschöpfung der Branchen Maschinenbau, Handel und Banken?","Maschinenbau: Wert der Maschinen minus Vorleistungen\nHandel: die Verteilung der hergestellten Güter\nBanken: Vermittlung von Krediten, Beratung, Vermögensverwaltung\n\nLernziel 3.2: Sozialproduktbegriffe erklären und abgrenzen"],["Mit welchen 3 Ansätzen berechnet man das BIP?","Produktionsseite (Entstehung) = Angebot\nVerwendungsseite = Nachfrage\nEinkommensseite (Verteilung) = Bezahlung der Produktionsfaktoren\nAlle 3 ergeben das Gleiche. Zusammen bilden sie die volkswirtschaftliche Gesamtrechnung (VGR).\n\nLernziel 3.3: 3 Berechnungsarten des BIP"],["BIP nach dem Produktionsansatz: Welche Komponenten?","Produktionswert\n− Vorleistungen\n+ Gütersteuern\n− Gütersubventionen\n= BIP\n\nLernziel 3.3: 3 Berechnungsarten des BIP"],["BIP nach dem Verwendungsansatz: Welche Komponenten?","Konsumausgaben (privat und Staat)\n+ Bruttoinvestitionen\n+ Nettoexporte (Exporte − Importe)\nKurz: BIP = C + I + G + X − M\n\nLernziel 3.3: 3 Berechnungsarten des BIP"],["Wofür stehen C, I, G, X und M?","C = privater Konsum\nI = Investitionen\nG = Staatskonsum\nX = Exporte\nM = Importe\n\nLernziel 3.3: 3 Berechnungsarten des BIP"],["BIP nach dem Einkommensansatz: Welche Komponenten?","Arbeitnehmerentgelt\n+ Nettobetriebsüberschuss\n+ Abschreibungen\n+ Produktions- und Importabgaben\n− Subventionen\n= BIP\n\nLernziel 3.3: 3 Berechnungsarten des BIP"],["Produktionswert 100 Mio., Vorleistungen 20, Gütersteuern 15, Gütersubventionen 5. BIP?","100 − 20 + 15 − 5 = 90 Mio.\n\nLernziel 3.3: 3 Berechnungsarten des BIP"],["Wie verteilt sich das Schweizer BIP 2024 nach Verwendungsarten?","Privater Konsum: 52%\nBruttoinvestitionen: 22%\nNettoexporte: 15%\nStaatlicher Konsum: 11%\n\nLernziel 3.3: 3 Berechnungsarten des BIP"],["Wie gross ist das nominale BIP der Schweiz?","2025: CHF 882 Mia., das sind ca. CHF 96'600 pro Kopf (laut Folie).\n\nLernziel 3.3: 3 Berechnungsarten des BIP"],["Herleitung: vom Volkseinkommen zum BIP und zum BNE.","Löhne + Zinsen + Gewinne + Bodenrenten\n= Volkseinkommen\n+ Abschreibungen + indirekte Steuern + Importabgaben − Subventionen\n= BIP\n+ Einkommen von Inländern im Ausland − Einkommen von Ausländern im Inland\n= BNE\n\nLernziel 3.4: BIP, BNE und Volkseinkommen"],["Inlandprinzip und Inländerprinzip: Was ist der Unterschied?","BIP, Inlandprinzip: Der Produktionsort entscheidet (Wertschöpfung im Inland).\nBNE, Inländerprinzip: Der Wohnort entscheidet (Wertschöpfung der Inländer im In- und Ausland).\n\nLernziel 3.4: BIP, BNE und Volkseinkommen"],["Was ist das Bruttonationaleinkommen (BNE)?","Früher Bruttosozialprodukt: das BIP ohne die Einkommen der Ausländer im Inland, plus die Einkommen der Inländer im Ausland.\n\nLernziel 3.4: BIP, BNE und Volkseinkommen"],["Wie ist das Volkseinkommen definiert?","Die Entschädigung für die Produktionsfaktoren: Löhne, Zinsen, Gewinne, Bodenrenten.\nAlso: Volkseinkommen = BIP − Abschreibungen − indirekte Steuern − Importabgaben + Subventionen.\n\nLernziel 3.4: BIP, BNE und Volkseinkommen"],["Aus welchen 3 Quellen werden die Bruttoinvestitionen der Unternehmen finanziert?","Ersparnisse der Haushalte\nErsparnisse der Unternehmen\nAbschreibungen\n\nLernziel 3.5: Vermögensbildung und Finanzierung von Investitionen"],["Investitionen der Unternehmen und Staatsausgaben: Welche 5 Finanzierungsquellen?","Ersparnisse der Haushalte\nErsparnisse der Unternehmen\nAbschreibungen\nSteuereinnahmen\nNettokapitalimporte\n\nLernziel 3.5: Vermögensbildung und Finanzierung von Investitionen"],["Stationäre und evolutorische Wirtschaft: Was ist der Unterschied?","Stationär: Es werden nur Konsumgüter hergestellt und nicht investiert, also kein Wachstum.\nEvolutorisch: Es wird gespart und investiert, also ist Wachstum möglich. Voraussetzung für Investitionen ist Sparen.\n\nLernziel 3.5: Vermögensbildung und Finanzierung von Investitionen"],["Wie bildet eine Volkswirtschaft Vermögen?","Durch Sparen und Investieren. Investitionen in Maschinen, Ausrüstung und Infrastruktur sind der physische Gegenwert der Ersparnisse: Dem Geld «Ersparnisse» entspricht die Sache «Investitionen».\n\nLernziel 3.5: Vermögensbildung und Finanzierung von Investitionen"],["Wie unterteilt man die Bruttoinvestitionen? Was sind Nettoinvestitionen?","Bruttoinvestitionen = Bruttoanlageinvestitionen (Bau- und Ausrüstungsinvestitionen) + Vorratsveränderungen\nNettoinvestitionen = Bruttoinvestitionen − Abschreibungen (= Ersatzinvestitionen)\n\nLernziel 3.5: Vermögensbildung und Finanzierung von Investitionen"],["Warum ist das BIP nur bedingt ein Mass für Wohlstand?","Es misst nur Marktleistungen: Hausarbeit, Freiwilligenarbeit und Schwarzarbeit fehlen.\nUmweltschäden und Ressourcenverbrauch werden nicht abgezogen, Reparaturen nach Unfällen erhöhen das BIP sogar.\nEs sagt nichts über Verteilung, Freizeit und Lebensqualität.\n(Ergänzt, steht so nicht in den Folien)\n\nLernziel 3.6: BIP als Wohlstandsindikator hinterfragen"]]],["Block 4: BIP-Kennzahlen & Geld","rosa",[["Block 4: Welche Lernziele musst du können?","Repetition Kapitel 3: BIP-Kennzahlen der Einkommensseite\n4.1 Funktionen des Geldes, Geldmengenbegriffe, Aufgaben und Instrumente einer Notenbank erklären\n4.3 Verstehen, was die Geldmenge beeinflusst (Geldschöpfung, expansive und restriktive Geldpolitik)\n(4.2 LIK und Inflation folgen in Block 5)"],["Was ist der Nettobetriebsüberschuss?","Das Einkommen aus Unternehmenstätigkeit und Vermögen:\nGewinne + Zinsen + Mieten + Pachterträge (vor Steuern bzw. Subventionen)\n\nLernziel 3.3: 3 Berechnungsarten des BIP (Repetition)"],["Was ist das Arbeitnehmerentgelt?","Bruttolöhne + Sozialbeiträge der Arbeitgeber.\n\nLernziel 3.3: 3 Berechnungsarten des BIP (Repetition)"],["Wie berechnet man die Lohnquote? Zu welcher BIP-Seite gehört sie?","Lohnquote = Arbeitnehmerentgelt / Volkseinkommen\nSie gehört zur Einkommens- bzw. Verteilungsseite.\n\nLernziel 3.3: 3 Berechnungsarten des BIP (Repetition)"],["Welche 3 Aufgaben (Funktionen) hat Geld?","Zahlungsmittel\nWertaufbewahrungsmittel\nWertmassstab (zum Vergleichen von Werten)\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Woran misst man den Wert des Geldes? Warum hilft Geld bei der Allokation?","An der Kaufkraft: wie viele Güter man mit 1 CHF kaufen kann.\nGeld vereinfacht die Allokation der knappen Ressourcen, weil sein Wert allen bekannt und für alle gleich ist.\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Welche Formen von Geld gibt es?","Bargeld (Noten und Münzen)\nBuchgeld (Guthaben bei Banken)\nDevisen (Buchgeld in Fremdwährung)\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Notenkurs und Devisenkurs: Was ist der Unterschied?","Notenkurs: gilt beim Wechseln von Bargeld am Bankschalter.\nDevisenkurs: gilt für Buchgeld.\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Was ist die SNB rechtlich und wem ist sie verpflichtet?","Eine eigenständige staatliche Institution mit dem Notenmonopol gemäss Bundesverfassung (alleiniges Recht, CHF-Banknoten herzustellen und herauszugeben). Sie muss eine Geldpolitik im Gesamtinteresse der Schweiz führen (BV 99) und ist von Regierung und Parlament unabhängig.\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Andere Namen für die Nationalbank? Wichtige ausländische Zentralbanken?","Zentralbank, Notenbank.\nUSA: Fed (Federal Reserve System)\nEU: EZB (Europäische Zentralbank)\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Welche 4 Hauptaufgaben hat die SNB?","1 Bargeldumlauf regeln, Qualität der Noten sichern\n2 Zahlungsverkehr zwischen den Banken erleichtern (SIC, Swiss Interbank Clearing)\n3 Geld- und Währungspolitik: Wachstum unterstützen, tiefe Inflation (0 bis 2%)\n4 Stabilität des Finanzsystems fördern: Rahmenbedingungen setzen, als letzte Instanz Liquiditätshilfe geben\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Wer sind die Kunden der SNB?","Die Geschäftsbanken und der Bund.\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Wodurch ist die Unabhängigkeit der SNB gesichert?","Keine Weisungen von Bundesrat, Parlament oder anderen Stellen\nBudgetautonomie\nDirektorium nur bei schwerer Verfehlung abberufbar\nVerbot von Krediten an den Bund: kein Zugriff des Staates auf die «Notenpresse»\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Was ist der SNB-Leitzins, was ist der SARON?","Leitzins: von der SNB festgelegter Zins als geldpolitisches Signal.\nSARON (Swiss Average Rate Overnight): wichtigster Tageszins für Geschäfte der Banken untereinander.\nZiel der SNB: Der SARON soll nahe am Leitzins liegen.\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Wie legt die SNB den Leitzins fest? (5 Schritte)","1 Wirtschaftliche Lage analysieren (Inflation, Wachstum, Arbeitsmarkt, Wechselkurs)\n2 Quartalsweise Lagebeurteilung, mind. 4 Mal pro Jahr\n3 Entscheid des Direktoriums, öffentlich kommuniziert\n4 Steuerung über den SARON\n5 Interventionen am Markt: Liquidität zuführen oder entziehen\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Mit welchen Mitteln steuert die SNB das Zinsniveau konkret?","Offenmarktgeschäfte: Wertpapiere kaufen oder verkaufen\nBanken können überschüssige Liquidität parken oder kurzfristig Kredit aufnehmen, zu Zinsen, die die SNB festlegt\nKlare Kommunikation über die künftige Zinspolitik\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Was ist die Geldmenge M0?","Die Notenbankgeldmenge: Bargeldumlauf + Sichtguthaben (Girokonten) der Geschäftsbanken bei der SNB.\nDiese Geldmenge kann die SNB direkt steuern.\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Wie sind die Geldmengen M1, M2 und M3 aufgebaut?","M1 = Bargeldumlauf + Sichteinlagen + Transaktionskonti\nM2 = M1 + Spareinlagen\nM3 = M2 + Termineinlagen\nDieses Geld liegt bei den Nicht-Banken (Haushalte, Unternehmen). Die SNB kann es nicht direkt steuern.\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Was ist ein Repo-Geschäft?","Repurchase Agreement = Rückkaufvereinbarung, eine Offenmarktoperation.\nDie SNB kauft Wertschriften einer Bank mit Rückverkaufsgarantie und schreibt ihr CHF auf dem Girokonto gut. So fliesst Liquidität ins System. Die Bank zahlt dafür den Repo-Zins.\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Welches sind die 3 wichtigsten geldpolitischen Instrumente der SNB?","Repo-Geschäfte\nDevisengeschäfte\nZinsen (SNB-Leitzins)\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Devisenmarktinterventionen: Wie funktionieren sie und wozu?","Die SNB kauft oder verkauft Fremdwährungen. Kauft sie Euro, kommen mehr Franken in den Markt, der Franken wertet ab.\nBeispiel: Mindestkurs 1.20 CHF pro Euro bis Januar 2015, um die Exportwirtschaft zu entlasten und eine Deflation zu verhindern.\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Was ist eine Schuldverschreibung?","Ein Wertpapier (Anleihe), mit dem Unternehmen oder Staaten Geld leihen. Der Schuldner zahlt einen festen Zins und zahlt zum festgelegten Termin zurück. Sie zählt zur Fremdfinanzierung.\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Das geldpolitische Konzept der SNB: Welche 3 Elemente?","1 Inflationsziel: Anstieg bis 2% pro Jahr wird toleriert, ein Sinken unter 0% will die SNB verhindern\n2 Inflationsprognose für die nächsten 3 Jahre (so lange dauert es, bis die Geldpolitik wirkt), vierteljährlich\n3 Leitzins und Repo-Sätze festlegen\n\nLernziel 4.1: Funktionen des Geldes, Geldmengen, Aufgaben und Instrumente der Notenbank"],["Wie schafft die SNB Zentralbankgeld?","Sie «verlängert» ihre Bilanz durch:\nAnkauf von Währungsreserven (Gold, Devisen) von Banken\nKredite an Banken (Repo-Geschäfte)\nAnkauf von CHF-Wertschriften ohne Rückgabepflicht\n\nLernziel 4.3: Geldmenge, Geldwertstörungen und geldpolitische Massnahmen"],["Wie vernichtet die SNB Zentralbankgeld?","Sie «verkürzt» ihre Bilanz durch:\nVerkauf von Währungsreserven an Banken\nRückzahlung der Repo-Kredite durch die Banken\nVerkauf von CHF-Wertschriften an Banken\n\nLernziel 4.3: Geldmenge, Geldwertstörungen und geldpolitische Massnahmen"],["Die erwartete Inflation liegt bei 2% oder mehr. Was tut die SNB und wie wirkt das?","Sie erhöht den Leitzins und reduziert das Zentralbankgeld (z.B. SNB-Bills, höhere Repo-Zinsen). Die Banken haben weniger Liquidität, vergeben weniger Kredite, die Kreditzinsen steigen. Konsum und Investitionen sinken, der Preisdruck lässt nach. Bremsend wirkt auch der Wechselkurs.\n\nLernziel 4.3: Geldmenge, Geldwertstörungen und geldpolitische Massnahmen"],["Expansive und restriktive Geldpolitik: Welche Massnahmen?","Expansiv (Geld ins System): mehr Repo-Geschäfte, Fremdwährungen kaufen, Zinsen senken.\nRestriktiv (Geld aus dem System): weniger Repo-Geschäfte, Fremdwährungen verkaufen, Zinsen erhöhen.\n\nLernziel 4.3: Geldmenge, Geldwertstörungen und geldpolitische Massnahmen"],["Wie wirken expansive und restriktive Geldpolitik auf die Wirtschaft?","Expansiv: Kredite werden billiger, Sparen nimmt ab, Konsum und Investitionen steigen, das Wachstum wird gefördert.\nRestriktiv: Kredite werden teurer, Sparen nimmt zu, Konsum und Investitionen sinken, das Wachstum wird gebremst.\n\nLernziel 4.3: Geldmenge, Geldwertstörungen und geldpolitische Massnahmen"],["Wie wirksam ist expansive Geldpolitik kurz- und langfristig?","Kurzfristig belebt sie die Konjunktur (Produktion, Beschäftigung), sofern keine Investitions- oder Liquiditätsfalle vorliegt.\nLangfristig führt sie nur zu Inflation. Die Wirtschaftskraft hängt dann von Technologie, Kapital, Know-how, Fleiss, Bodenschätzen und Standort ab.\n\nLernziel 4.3: Geldmenge, Geldwertstörungen und geldpolitische Massnahmen"],["Investitionsfalle und Liquiditätsfalle: Was ist das?","Investitionsfalle: Trotz tiefer Zinsen wird nicht investiert, weil die Absatzerwartungen schlecht sind.\nLiquiditätsfalle: Das zusätzliche Geld der Nationalbank bleibt auf den Konten liegen und wird nicht nachfragewirksam.\n\nLernziel 4.3: Geldmenge, Geldwertstörungen und geldpolitische Massnahmen"],["Wie schaffen Geschäftsbanken Geld?","Sie sammeln Geld von Sparern und verleihen es als Kredite (Hypotheken, Unternehmenskredite). Das Geld wird wieder eingezahlt und erneut verliehen, so entsteht neues Buchgeld. Voraussetzung: Die Bank erhält Einlagen. Die SNB dagegen kann Geld aus dem «Nichts» schöpfen.\n\nLernziel 4.3: Geldmenge, Geldwertstörungen und geldpolitische Massnahmen"],["Was sind Mindestreserven?","Die Pflicht der Geschäftsbanken, einen Mindestbestand an Guthaben bei der SNB zu halten, als Notvorrat an Notenbankgeld. Satz seit 1. Juli 2024: 4.0% (laut Folie).\n\nLernziel 4.3: Geldmenge, Geldwertstörungen und geldpolitische Massnahmen"],["Wie gross ist die maximale Geldschöpfung bei einem Reservesatz von 10%? Und bei 2.5%?","Maximale Geldschöpfung = 1 / Reservesatz\n10%: 1 / 0.1 = 10\n2.5%: 1 / 0.025 = 40\n\nLernziel 4.3: Geldmenge, Geldwertstörungen und geldpolitische Massnahmen"],["Geldschöpfung: 10'000 Einlage, Reservesatz 10%. Wie geht es weiter?","Bank 1: 1000 Reserve, 9000 Kredit\nBank 2: 900 Reserve, 8100 Kredit\nBank 3: 810 Reserve, 7290 Kredit\nund so weiter, maximal 10 × 10'000 = 100'000\n\nLernziel 4.3: Geldmenge, Geldwertstörungen und geldpolitische Massnahmen"],["Warum funktioniert die Geldvermehrung der Banken? Wann wird es gefährlich?","Die meisten Kunden lassen ihr Geld auf der Bank, nur wenige heben gleichzeitig bar ab. Die Bank muss also nicht alles in bar halten.\nGefährlich wird es, wenn das Bankensystem in Schieflage gerät. Griechenland 2015: Bargeldbezug auf 60 € pro Tag und Person beschränkt.\n\nLernziel 4.3: Geldmenge, Geldwertstörungen und geldpolitische Massnahmen"]]],["Block 5: Inflation & Konjunktur","lila",[["Block 5: Welche Lernziele musst du können?","4.2 Entstehung und Funktionsweise des LIK erklären\n4.3 Verstehen, wie Inflation, Deflation und Stagflation entstehen, und geldpolitische Massnahmen beurteilen\n5.1 Zusammenhang Konjunkturzyklus und Wachstum sowie Konjunktur und Arbeits- und Geldmarkt verstehen\n5.2 Die aktuelle Konjunkturlage mit Indikatoren einschätzen"],["Was ist der LIK und wie funktioniert er?","Landesindex der Konsumentenpreise, erhoben vom Bundesamt für Statistik (BFS). Er misst die Preisentwicklung eines Warenkorbs, der den Konsum der Haushalte abbildet. Jede Ausgabengruppe wird nach ihrem Anteil am Haushaltsbudget gewichtet. Die Veränderung des LIK zeigt die Inflation.\n(Ergänzt, steht so nicht in den Folien)\n\nLernziel 4.2: Landesindex der Konsumentenpreise (LIK)"],["Welche Gruppen haben im LIK-Warenkorb 2024 das grösste Gewicht?","Wohnen und Energie: ca. 25%\nGesundheitspflege: ca. 15%\nVerkehr: ca. 11%\nNahrungsmittel und alkoholfreie Getränke: ca. 11%\nRestaurants und Hotels: ca. 10%\n\nLernziel 4.2: Landesindex der Konsumentenpreise (LIK)"],["Inflation, Disinflation, Deflation, Stagflation: Was bedeuten sie?","Inflation: ständiger Anstieg des Preisniveaus (Teuerung)\nDisinflation: Preise steigen weiter, aber langsamer\nDeflation: ständiger Rückgang des Preisniveaus\nStagflation: wirtschaftliche Stagnation bei gleichzeitiger Inflation\n\nLernziel 4.3: Inflation, Deflation, Stagflation und geldpolitische Massnahmen"],["Galoppierende Inflation und Hyperinflation: Was ist der Unterschied?","Galoppierend: zwei- bis dreistellige Inflationsraten.\nHyperinflation: noch höher, die Inflation gerät völlig ausser Kontrolle (z.B. Deutschland 1923, Simbabwe 2009).\n\nLernziel 4.3: Inflation, Deflation, Stagflation und geldpolitische Massnahmen"],["Wie berechnet man die Inflationsrate? Beispiel: Index 105.9 auf 107.4.","Inflationsrate = (Preisniveau Jahr t − Preisniveau Vorjahr) / Preisniveau Vorjahr × 100\n(107.4 − 105.9) / 105.9 = 1.5 / 105.9 = 1.42%\n\nLernziel 4.3: Inflation, Deflation, Stagflation und geldpolitische Massnahmen"],["Welche Ursachen hat Inflation? (Geldseite und Güterseite)","Geldseite (monetär): Die Geldmenge wächst stärker als die Gütermenge.\nGüterseite: Nachfrageinflation (höhere Einkommen, Exporte oder Staatsausgaben) oder Angebotsinflation (höhere Kosten oder Gewinnaufschläge). Sonderform: importierte Inflation.\n\nLernziel 4.3: Inflation, Deflation, Stagflation und geldpolitische Massnahmen"],["Wer gewinnt und wer verliert bei einer Inflation?","Verlierer: Gläubiger, Sparer, Bezüger von Renten aus Lebensversicherungen und Pensionskassen.\nGewinner: Schuldner, Besitzer von Sachwerten (Immobilien, Aktien, Gold, Maschinen, Schmuck).\nInflation verteilt also Einkommen und Vermögen um.\n\nLernziel 4.3: Inflation, Deflation, Stagflation und geldpolitische Massnahmen"],["Wie bekämpft man Inflation? Zeige die Wirkungskette.","Restriktive Geldpolitik, das Zinsniveau steigt.\nGeldseite: Das Geldmengenwachstum nimmt ab, die Inflation sinkt.\nGüterseite: Investitionen sinken, Sparen steigt, Nachfrage und Wachstum gehen zurück, die Inflation sinkt.\nRisiko: Rezession oder Deflation.\n\nLernziel 4.3: Inflation, Deflation, Stagflation und geldpolitische Massnahmen"],["Welche Ursachen hat eine Deflation?","Die Geldmenge sinkt\nPreise der Produktionsfaktoren bzw. Importe (z.B. Rohstoffe) sinken\nGrössere Sparneigung: Man wartet, bis es noch billiger wird, die Spirale dreht nach unten\n\nLernziel 4.3: Inflation, Deflation, Stagflation und geldpolitische Massnahmen"],["Wie bekämpft man Deflation? Zeige die Wirkungskette.","Expansive Geldpolitik, das Zinsniveau sinkt.\nGeldseite: Das Geldmengenwachstum nimmt zu, die Deflation nimmt ab.\nGüterseite: Investitionen steigen, Sparen sinkt, Nachfrage und Wachstum nehmen zu, die Deflation nimmt ab.\nRisiko: Inflation.\n\nLernziel 4.3: Inflation, Deflation, Stagflation und geldpolitische Massnahmen"],["Was ist Stagflation und wie bekämpft man sie?","Das BIP wächst nicht (dazu hohe Arbeitslosigkeit) und gleichzeitig herrscht Inflation, z.B. nach einem Ölpreisschock.\nBekämpfung über bessere Angebotsbedingungen: Steuersenkungen, Abbau von Subventionen (gegen Inflation), bessere Rahmenbedingungen für die Wirtschaft.\n\nLernziel 4.3: Inflation, Deflation, Stagflation und geldpolitische Massnahmen"],["Warum hilft Geldpolitik bei einer Stagflation kaum?","Eine restriktive Geldpolitik bremst zwar die Inflation, verschärft aber die Stagnation. Eine expansive stützt die Wirtschaft, heizt aber die Inflation an. Deshalb setzt man auf der Angebotsseite an.\n\nLernziel 4.3: Inflation, Deflation, Stagflation und geldpolitische Massnahmen"],["Nominales und reales BIP: Was ist der Unterschied?","Nominal: Menge des laufenden Jahres mal Preis des laufenden Jahres. Die Inflation ist enthalten.\nReal: Menge des laufenden Jahres mal Preis des Basisjahres. Die Inflation ist herausgerechnet.\n\nLernziel 4.3: Inflation, Deflation, Stagflation und geldpolitische Massnahmen"],["Menge bleibt bei 300, der Preis steigt von 2.00 auf 2.20. Wachstum nominal und real?","Nominal: 600 auf 660, also +10%.\nReal: 0%, denn nur die Preise sind gestiegen.\n\nLernziel 4.3: Inflation, Deflation, Stagflation und geldpolitische Massnahmen"],["2022: Waren 500 zu 7, DL 70 zu 11. 2023: Waren 540 zu 8, DL 78 zu 14. Reales BIP 2022 und 2023 (Basis 2022)?","Real 2022 = 500 × 7 + 70 × 11 = 4270\nReal 2023 = 540 × 7 + 78 × 11 = 4638\n\nLernziel 4.3: Inflation, Deflation, Stagflation und geldpolitische Massnahmen"],["Gleiche Übung: BIP-Preisindex 2023 auf Basis 2022?","Nominal 2023 = 540 × 8 + 78 × 14 = 5412\nIndex = 5412 / 4638 = 1.167, also 116.7 (2022 = 100)\n\nLernziel 4.3: Inflation, Deflation, Stagflation und geldpolitische Massnahmen"],["Was ist Konjunktur?","Schwankungen des Auslastungsgrades des Produktionspotenzials einer Volkswirtschaft, also Schwankungen des realen BIP.\n\nLernziel 5.1: Konjunkturzyklen, Wachstum, Arbeits- und Geldmarkt"],["Was ist das Produktionspotenzial?","Die gesamtwirtschaftliche Produktion bei vollständiger Auslastung aller Produktionsfaktoren. Man kann es nicht genau berechnen, nur schätzen.\n\nLernziel 5.1: Konjunkturzyklen, Wachstum, Arbeits- und Geldmarkt"],["Welche Phasen hat der klassische Konjunkturzyklus?","Aufschwung, Boom (Hochkonjunktur), Abschwung, Rezession bzw. Depression, dann wieder Aufschwung.\n\nLernziel 5.1: Konjunkturzyklen, Wachstum, Arbeits- und Geldmarkt"],["Wie hängen Konjunktur und Wirtschaftswachstum zusammen?","Das Wachstum ist der langfristige Trend des realen BIP. Die Konjunktur sind die kurzfristigen Schwankungen um diesen Trend: Im Boom sind die Kapazitäten überausgelastet, in der Rezession unausgelastet.\n\nLernziel 5.1: Konjunkturzyklen, Wachstum, Arbeits- und Geldmarkt"],["Arbeitsmarkt: Wie entwickelt sich die Arbeitslosigkeit in den 4 Konjunkturphasen?","Aufschwung: fällt\nHochkonjunktur: Vollbeschäftigung\nAbschwung: steigt\nRezession: sehr hoch\n\nLernziel 5.1: Konjunkturzyklen, Wachstum, Arbeits- und Geldmarkt"],["Geldmarkt: Wie entwickeln sich Inflation und Zinsen in den 4 Konjunkturphasen?","Aufschwung: Inflation steigt, Zinsen steigen\nHochkonjunktur: Inflation sehr hoch, Zinsen sehr hoch\nAbschwung: Inflation fällt, Zinsen fallen\nRezession: eher Deflation, Zinsen extrem niedrig\n\nLernziel 5.1: Konjunkturzyklen, Wachstum, Arbeits- und Geldmarkt"],["Wie entwickelt sich die Wachstumsrate des BIP in den 4 Phasen?","Aufschwung: steigt\nHochkonjunktur: steigt stark\nAbschwung: fällt\nRezession: negatives Wachstum\n\nLernziel 5.1: Konjunkturzyklen, Wachstum, Arbeits- und Geldmarkt"],["Wie lautet die «technische» Definition einer Rezession?","Mindestens zwei aufeinanderfolgende Quartale mit sinkendem realem BIP.\nIn den USA entscheidet das NBER anhand mehrerer Indikatoren (Arbeitslosigkeit, Produktion usw.).\n\nLernziel 5.1: Konjunkturzyklen, Wachstum, Arbeits- und Geldmarkt"],["Vorlaufende, gleichlaufende, nachlaufende Indikatoren: Was zeigen sie? Beispiele?","Vorlaufend (Zukunft): Auftragseingänge, KOF-Konjunkturbarometer, Baugesuche, Geldmengenentwicklung\nGleichlaufend (Gegenwart): BIP-Wachstum, Konsum, Exporte, Investitionen\nNachlaufend (Vergangenheit): Arbeitslosenquote, langfristige Zinsen, Inflation, Konkurse\n\nLernziel 5.2: Konjunkturlage mit Indikatoren einschätzen"],["Was ist das KOF-Konjunkturbarometer?","Ein vorlaufender Indikator der Konjunkturforschungsstelle der ETH Zürich. Basis sind 25 Einzelparameter, Vorlauf von 1 bis 2 Quartalen, monatlich veröffentlicht. Der langfristige Durchschnitt liegt bei 100.\n\nLernziel 5.2: Konjunkturlage mit Indikatoren einschätzen"],["Arbeitslosigkeit sehr hoch, Preise sinken, BIP schrumpft, Zinsen extrem tief. Welche Phase?","Rezession bzw. Depression.\n\nLernziel 5.2: Konjunkturlage mit Indikatoren einschätzen"],["Arbeitslosigkeit fällt, Inflation und Zinsen steigen, BIP wächst. Welche Phase?","Aufschwung.\n\nLernziel 5.2: Konjunkturlage mit Indikatoren einschätzen"],["Vollbeschäftigung, sehr hohe Inflation und Zinsen, BIP wächst stark. Welche Phase?","Hochkonjunktur (Boom).\n\nLernziel 5.2: Konjunkturlage mit Indikatoren einschätzen"],["Eignet sich die Arbeitslosenquote, um die aktuelle Lage einzuschätzen?","Nur bedingt: Sie ist ein nachlaufender Indikator und reagiert verspätet. Für die aktuelle Lage nimmt man gleichlaufende Indikatoren (BIP, Konsum), für die Zukunft vorlaufende (KOF-Barometer, Aufträge).\n\nLernziel 5.2: Konjunkturlage mit Indikatoren einschätzen"]]],["Block 6: Konjunkturpolitik","orange",[["Block 6: Welche Lernziele musst du können?","6.1 Instrumente und Ansätze der Konjunkturpolitik erklären, Chancen und Risiken einschätzen\n6.2 Für eine beschriebene Lage Massnahmen ableiten und begründen\n6.3 Aktuelle Konjunktur-Vorschläge aus den Medien nach Vor- und Nachteilen beurteilen"],["Welche Probleme bringen Rezession und Boom? Welche Fragen stellen sich?","Rezession/Depression: steigende Arbeitslosigkeit, dann soziale Probleme, Unruhen, Armut.\nAufschwung/Boom: zunehmende Inflation, die Preisstabilität ist gefährdet.\nFragen: Was kann oder soll getan werden? Wer soll was tun?\n\nLernziel 6.1: Instrumente und Ansätze der Konjunkturpolitik, Chancen und Risiken"],["Was zeigen die aggregierten Angebots- und Nachfragekurven?","Das gesamtwirtschaftliche Angebot (AA, steigend) und die gesamtwirtschaftliche Nachfrage (AN, fallend). Auf der y-Achse das Preisniveau, auf der x-Achse das reale BIP.\n\nLernziel 6.1: Instrumente und Ansätze der Konjunkturpolitik, Chancen und Risiken"],["Klassische Wirtschaftstheorie (Adam Smith): Was sind die Kernaussagen?","Liberalismus, freie Marktwirtschaft:\nJedes Angebot schafft sich seine Nachfrage\nDer Staat hat nur eine Nachtwächterfunktion\nDie Marktwirtschaft tendiert zur Vollbeschäftigung\nAlso: Alles balanciert sich aus.\n\nLernziel 6.1: Instrumente und Ansätze der Konjunkturpolitik, Chancen und Risiken"],["Wie löst sich laut Klassik eine Krise mit hoher Arbeitslosigkeit? Was ist die Kritik?","Löhne sinken, Personal wird billiger, Produktionskosten sinken, die Arbeitslosigkeit sinkt, die Nachfrage steigt.\nKritik: Nach dieser Auffassung hätte es die grosse Depression ab 1929 nie geben dürfen.\n\nLernziel 6.1: Instrumente und Ansätze der Konjunkturpolitik, Chancen und Risiken"],["Was sind die Hauptthesen von Keynes?","Die Wirtschaft findet aus sich heraus NICHT zum Gleichgewicht:\nKeine automatische Rückkehr zur Vollbeschäftigung\nDie Nachfrage ist die entscheidende Grösse für Produktion und Beschäftigung\nZukunftserwartungen beeinflussen Investitionen und Nachfrage\n\nLernziel 6.1: Instrumente und Ansätze der Konjunkturpolitik, Chancen und Risiken"],["Was empfiehlt Keynes?","Der Staat soll es richten:\nStaatseingriffe, um die Nachfrage zu stützen\nSteuersenkungen, niedrige Zinsen\nFinanzierung über zusätzliche Schulden bzw. Rücklagen\n\nLernziel 6.1: Instrumente und Ansätze der Konjunkturpolitik, Chancen und Risiken"],["Was heisst antizyklische Konjunkturpolitik?","Der Staat handelt gegen den Konjunkturverlauf:\nNachfrage schwach: Staatsausgaben erhöhen, um die Nachfrage anzukurbeln.\nNachfrage hoch: sparen, Steuern erhöhen, Schulden abbauen.\n\nLernziel 6.1: Instrumente und Ansätze der Konjunkturpolitik, Chancen und Risiken"],["Wer sind die Träger der antizyklischen Konjunkturpolitik?","Fiskalpolitik: Träger ist der Staat.\nGeldpolitik: Träger ist die Notenbank (SNB).\n\nLernziel 6.1: Instrumente und Ansätze der Konjunkturpolitik, Chancen und Risiken"],["Antizyklische Geldpolitik: Was tut die Notenbank im Aufschwung und im Abschwung?","Aufschwung: Zinsen erhöhen, um Inflation zu verhindern.\nAbschwung: Zinsen senken, um Konsum und Investitionen anzukurbeln.\n\nLernziel 6.1: Instrumente und Ansätze der Konjunkturpolitik, Chancen und Risiken"],["Was sind automatische Stabilisatoren?","Sie wirken antizyklisch, ohne dass Parlament oder Regierung eingreifen müssen:\nSteuereinnahmen sinken im Abschwung und steigen im Aufschwung.\nSozialausgaben (z.B. ALV, Sozialhilfe) steigen im Abschwung und sinken im Aufschwung.\n\nLernziel 6.1: Instrumente und Ansätze der Konjunkturpolitik, Chancen und Risiken"],["Welche Kritik gibt es an der antizyklischen Fiskalpolitik?","Wirkungsverzögerungen (Time-lags) führen zu prozyklischer Wirkung\nBund, Kantone, Gemeinden und Parteien ziehen nicht am gleichen Strang\nStaatsschulden steigen, in guten Zeiten wird zu wenig kompensiert\nGefahr der Fehlleitung in «falsche» Branchen\nCrowding-out\nGlobalisierung: Die Schweiz ist keine Insel\n\nLernziel 6.1: Instrumente und Ansätze der Konjunkturpolitik, Chancen und Risiken"],["Was ist Crowding-out?","Die Verdrängung privater Investitionen: Der Staat leiht sich viel Geld, die Kreditmittel werden «umkämpft», die Zinsen steigen und Private investieren weniger.\n\nLernziel 6.1: Instrumente und Ansätze der Konjunkturpolitik, Chancen und Risiken"],["Monetarismus (Milton Friedman): Was sind die Hauptthesen?","Ablehnung von Staatseingriffen bzw. Fiskalpolitik\nSteuersenkungen und Freiheit für die Wirtschaft\nInflation ist ein rein monetäres Phänomen, also Fokus auf die Geldmenge\n\nLernziel 6.1: Instrumente und Ansätze der Konjunkturpolitik, Chancen und Risiken"],["Quantitätsgleichung: Was passiert, wenn Geldmenge und Gütermenge ungleich wachsen?","Geldmenge grösser als Gütermenge: Inflation\nGeldmenge kleiner als Gütermenge: Deflation\nGeldmenge gleich Gütermenge: langfristig stabile Entwicklung\n\nLernziel 6.1: Instrumente und Ansätze der Konjunkturpolitik, Chancen und Risiken"],["Was fordern die Monetaristen von der Notenbank?","Die Notenbank soll die Geldmenge im gleichen Umfang wachsen lassen wie das Produktionspotenzial.\n\nLernziel 6.1: Instrumente und Ansätze der Konjunkturpolitik, Chancen und Risiken"],["Keynes oder Friedman: Was ist der Kernunterschied?","Keynes: Die Nachfrage ist entscheidend, der Staat greift antizyklisch ein (Fiskalpolitik).\nFriedman: Der Staat hält sich raus, die Notenbank sorgt für ein stetiges Geldmengenwachstum.\n\nLernziel 6.1: Instrumente und Ansätze der Konjunkturpolitik, Chancen und Risiken"],["Was ist das zentrale Ziel der Volkswirtschaft?","Optimale Allokation der knappen Ressourcen zur Befriedigung der menschlichen Bedürfnisse.\n\nLernziel 6.1: Instrumente und Ansätze der Konjunkturpolitik, Chancen und Risiken"],["Rezession: Die Arbeitslosigkeit steigt, die Nachfrage bricht ein. Welche Massnahmen leitest du ab?","Fiskalpolitik: Staatsausgaben erhöhen (z.B. Investitionen), Steuern senken, ein Defizit in Kauf nehmen.\nGeldpolitik: Die SNB senkt die Zinsen und bringt mehr Geld ins System.\nAutomatische Stabilisatoren (ALV, Sozialhilfe) wirken von selbst.\n\nLernziel 6.2: Konjunkturpolitische Massnahmen ableiten"],["Boom mit steigender Inflation. Welche Massnahmen leitest du ab?","Geldpolitik: Zinsen erhöhen, restriktive Geldpolitik.\nFiskalpolitik: Der Staat spart, erhöht Steuern und baut Schulden ab.\n\nLernziel 6.2: Konjunkturpolitische Massnahmen ableiten"],["Wie würde ein Monetarist auf eine Rezession reagieren?","Kein staatliches Konjunkturprogramm. Die Notenbank lässt die Geldmenge stetig im Rahmen des Produktionspotenzials wachsen, dazu Steuersenkungen und Freiheit für die Wirtschaft.\n\nLernziel 6.2: Konjunkturpolitische Massnahmen ableiten"],["Vorschlag in den Medien: «Der Staat soll ein grosses, schuldenfinanziertes Konjunkturprogramm starten.» Beurteilung?","Vorteile: stützt Nachfrage und Beschäftigung (Keynes).\nNachteile: Time-lags (wirkt vielleicht zu spät und prozyklisch), höhere Staatsschulden, Crowding-out, Gefahr der Fehlleitung. In der kleinen, offenen Schweiz fliesst ein Teil der Nachfrage ins Ausland.\n\nLernziel 6.3: Vorschläge aus den Medien beurteilen"],["Vorschlag in den Medien: «Die SNB soll die Zinsen stark senken, um die Wirtschaft anzukurbeln.» Beurteilung?","Vorteile: Kredite werden billiger, Konsum und Investitionen steigen.\nNachteile: Investitions- oder Liquiditätsfalle möglich, langfristig Inflationsgefahr. Zudem ist die SNB unabhängig und der Preisstabilität verpflichtet.\n\nLernziel 6.3: Vorschläge aus den Medien beurteilen"]]]];
+const seedDecks=()=>SEED.map(([name,color,cards])=>({id:uid(),name,color,cards:cards.map(([f,b])=>mk(f,b))}));
+function cleanDeck(k,keepIds){
+ const okCol=c=>PAPERS.some(p=>p[0]===c);
+ return{id:keepIds&&k.id?String(k.id).replace(/\W/g,'')||uid():uid(),name:String(k.name||'Stapel').slice(0,80),color:okCol(k.color)?k.color:'weiss',
+  cards:(Array.isArray(k.cards)?k.cards:[]).map(c=>({id:keepIds&&c.id?String(c.id):uid(),front:String(c.front??''),back:String(c.back??''),color:okCol(c.color)?c.color:null,known:!!(keepIds&&c.known)}))};
+}
+function load(){
+ let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+ const ok=d&&Array.isArray(d.decks);
+ const st={decks:ok?d.decks.map(k=>cleanDeck(k,true)):[],settings:{...DEF,...((d&&d.settings)||{})},seed:(ok&&d.seed)||0};
+ if(st.seed<SEED_V){const have=new Set(st.decks.map(k=>k.name));st.decks.push(...seedDecks().filter(k=>!have.has(k.name)));st.seed=SEED_V}
+ return st;
+}
+let S=load();
+const flush=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let saveT;const save=()=>{clearTimeout(saveT);saveT=setTimeout(flush,200)};
+addEventListener('pagehide',flush);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+const deckById=id=>S.decks.find(d=>d.id===id);
+const playable=d=>d.cards.filter(nonEmpty);
+
+function applySettings(){
+ const s=S.settings,b=document.body;
+ b.classList.toggle('ax-x',s.axis==='x');
+ b.classList.toggle('print',s.font==='print');
+ b.style.setProperty('--flip',{fast:'.35s',normal:'.6s',slow:'.95s'}[s.speed]||'.6s');
+}
+
+/* card */
+function cardEl(card,deck){
+ const s=S.settings,[a,b]=s.start==='back'?[card.back,card.front]:[card.front,card.back];
+ const el=h('div',{class:'kk',style:`--paper:${paper(card.color||deck.color)}`},
+  h('div',{class:'face front'},h('div',{class:'txt '+sizeCls(a)},a||'(leer)')),
+  h('div',{class:'face back'+(s.lines?' lined':''),'aria-hidden':'true'},
+   h('div',{class:'bhead'},h('span',{},a)),
+   h('div',{class:'bbody'+backCls(b)},b||'(leer)')));
+ el._rot=0;requestAnimationFrame(()=>markMore(el));return el;
+}
+function markMore(el){
+ for(const x of el.querySelectorAll('.txt,.bbody')){
+  const f=x.closest('.face'),upd=()=>f.classList.toggle('more',x.scrollHeight-x.scrollTop-x.clientHeight>4);
+  upd();if(!x._mm){x._mm=1;x.addEventListener('scroll',upd,{passive:true})}
+ }
+}
+addEventListener('resize',()=>document.querySelectorAll('.kk').forEach(markMore));
+function flip(el,dir=1){
+ if(!el)return;
+ el._rot+=180*dir;
+ const on=el.classList.toggle('on');
+ if(!RM())el.style.transform=`rotate${S.settings.axis==='x'?'X':'Y'}(${el._rot}deg)`;
+ el.children[0].setAttribute('aria-hidden',on);el.children[1].setAttribute('aria-hidden',!on);
+}
+function sideDir(el,e){
+ if(!e||e.clientX==null||(e.clientX===0&&e.clientY===0))return 1;
+ const r=el.getBoundingClientRect();
+ return S.settings.axis==='x'?(e.clientY<r.top+r.height/2?1:-1):(e.clientX>r.left+r.width/2?1:-1);
+}
+
+/* router */
+let curEdit=null,lastHash=null;
+const go=x=>{if(location.hash.slice(1)===x)route();else location.hash=x};
+function route(){
+ const hs=location.hash.slice(1);
+ if(curEdit&&hs!=='bearbeiten-'+curEdit){const d=deckById(curEdit);if(d){d.cards=d.cards.filter(nonEmpty);save()}}
+ curEdit=null;
+ if(hs!==lastHash){lastHash=hs;scrollTo(0,0)}
+ let m;
+ if((m=hs.match(/^import-([A-Za-z0-9_-]+)$/))){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}lastHash='';showHome();importText(m[1]);return}
+ if((m=hs.match(/^lernen-(\w+)$/)))return showStudy(m[1]);
+ if((m=hs.match(/^bearbeiten-(\w+)$/))){curEdit=m[1];return showEdit(m[1])}
+ showHome();
+}
+
+/* home */
+function showHome(){
+ document.title='Karteikasten';ui={};
+ const list=h('ul',{class:'decks'});
+ for(const d of S.decks){
+  const p=playable(d),k=p.filter(c=>c.known).length,cnt=p.length;
+  list.append(h('li',{class:'deck-li'+(cnt>1?' m1':'')+(cnt>4?' m2':''),style:`--paper:${paper(d.color)}`},
+   h('a',{class:'deck',href:cnt?`#lernen-${d.id}`:`#bearbeiten-${d.id}`},
+    h('span',{class:'deck-name'},h('span',{},d.name)),
+    h('span',{class:'deck-foot'},h('span',{},cnt?plural(cnt,'Karte','Karten'):'Noch leer, tippen zum Schreiben'),cnt?h('span',{},`${k} gewusst`):null),
+    cnt?h('span',{class:'bar','aria-hidden':'true'},h('i',{style:`width:${k/cnt*100}%`})):null),
+   h('a',{class:'btn icon deck-edit',href:`#bearbeiten-${d.id}`,'aria-label':`${d.name} bearbeiten`,title:'Bearbeiten'},icon('pencil'))));
+ }
+ app.replaceChildren(h('section',{},
+  h('div',{class:'head'},h('h1',{},'Deine Stapel'),
+   h('div',{class:'acts'},
+    h('button',{class:'btn hl',onclick:newDeck},icon('plus'),'Neuer Stapel'),
+    h('button',{class:'btn',onclick:importDialog},icon('import'),'Importieren'))),
+  S.decks.length?list:h('div',{class:'empty'},h('p',{},'Noch keine Stapel. Leg deinen ersten an und schreib ein paar Karten.'),h('button',{class:'btn hl',onclick:newDeck},icon('plus'),'Ersten Stapel anlegen'))));
+}
+let pendingFocus=null;
+function newDeck(){
+ const d={id:uid(),name:'Neuer Stapel',color:PAPERS[(S.decks.length+1)%PAPERS.length][0],cards:[mk('','')]};
+ S.decks.unshift(d);save();pendingFocus='name';go('bearbeiten-'+d.id);
+}
+
+/* study */
+let sess=null,ui={},busy=false;
+function startSess(d,ids){
+ ids=ids||playable(d).map(c=>c.id);
+ if(S.settings.shuffle)ids=shuffle(ids);
+ sess={deckId:d.id,queue:ids,total:ids.length,again:new Set(),hist:[],firstOk:0};
+}
+function showStudy(id){
+ const d=deckById(id);if(!d)return go('');
+ document.title=d.name+' lernen';
+ if(!sess||sess.deckId!==id)startSess(d);
+ sess.queue=sess.queue.filter(x=>d.cards.some(c=>c.id===x&&nonEmpty(c)));
+ const view=S.settings.view;
+ const bar=h('div',{class:'sbar'},
+  h('a',{class:'btn icon',href:'#','aria-label':'Zurück zu den Stapeln',title:'Zurück'},icon('back')),
+  h('h1',{},d.name),
+  h('div',{class:'sbar-r'},
+   h('div',{class:'seg',role:'group','aria-label':'Ansicht'},
+    [['single','Einzeln'],['grid','Alle']].map(([v,l])=>h('button',{'aria-pressed':view===v,onclick:()=>{S.settings.view=v;save();showStudy(id)}},l))),
+   view==='single'?h('button',{class:'btn icon','aria-pressed':S.settings.shuffle,'aria-label':'Mischen',title:'Mischen',onclick:()=>toggleShuffle(d)},icon('shuffle')):null,
+   h('a',{class:'btn icon',href:`#bearbeiten-${id}`,'aria-label':'Stapel bearbeiten',title:'Bearbeiten'},icon('pencil'))));
+ app.replaceChildren(h('section',{},bar,view==='grid'?gridView(d):singleView(d)));
+}
+function toggleShuffle(d){
+ S.settings.shuffle=!S.settings.shuffle;save();
+ if(sess&&sess.queue.length>1){
+  const [cur,...rest]=sess.queue,order=d.cards.map(c=>c.id);
+  sess.queue=[cur,...(S.settings.shuffle?shuffle(rest):rest.sort((a,b)=>order.indexOf(a)-order.indexOf(b)))];
+ }
+ toast(S.settings.shuffle?'Karten gemischt':'Reihenfolge wie im Stapel');
+ showStudy(d.id);
+}
+function noCards(d){return h('div',{class:'done'},h('h2',{},'Noch keine Karten'),h('p',{},'Schreib zuerst ein paar Karten in diesen Stapel.'),h('div',{class:'acts'},h('a',{class:'btn hl',href:`#bearbeiten-${d.id}`},icon('pencil'),'Karten schreiben')))}
+function singleView(d){
+ if(!sess.total||!playable(d).length)return noCards(d);
+ if(!sess.queue.length)return doneView(d);
+ const stage=h('div',{class:'stage'}),
+  drag=h('div',{class:'drag',role:'button',tabindex:'0','aria-roledescription':'Karteikarte','aria-describedby':'kh'}),
+  tilt=h('div',{class:'tilt'});
+ ui={d,stage,drag,tilt,card:null,cnt:h('span',{}),fill:h('i',{}),
+  ok:h('span',{class:'stamp ok','aria-hidden':'true'},'Gewusst'),
+  no:h('span',{class:'stamp no','aria-hidden':'true'},'Nochmal'),
+  undo:h('button',{class:'btn',onclick:undo},icon('undo'),'Zurück')};
+ drag.append(tilt);stage.append(drag,ui.ok,ui.no);
+ bindDrag();placeCard();
+ return h('div',{class:'single'},stage,
+  h('div',{class:'meta'},ui.cnt,h('span',{class:'bar','aria-hidden':'true'},ui.fill)),
+  h('div',{class:'ctrl'},
+   h('button',{class:'btn no',onclick:()=>grade(false)},icon('again'),'Nochmal'),
+   h('button',{class:'btn hl',onclick:()=>flip(ui.card,1)},icon('flip'),'Umdrehen'),
+   h('button',{class:'btn ok',onclick:()=>grade(true)},icon('check'),'Gewusst')),
+  h('div',{class:'tools'},ui.undo,h('button',{class:'btn',onclick:restart},icon('again'),'Von vorn')),
+  h('p',{class:'hint',id:'kh'},'Tipp: Leertaste dreht die Karte um, Pfeil rechts heisst gewusst, Pfeil links nochmal. Am Handy tippen und wischen.'));
+}
+function placeCard(){
+ const c=ui.d.cards.find(x=>x.id===sess.queue[0]);
+ if(!c){showStudy(ui.d.id);return}
+ ui.card=cardEl(c,ui.d);ui.tilt.replaceChildren(ui.card);
+ ui.stage.style.setProperty('--paper',paper(c.color||ui.d.color));
+ const left=sess.queue.length;
+ ui.stage.classList.toggle('m1',left>1);ui.stage.classList.toggle('m2',left>2);
+ ui.cnt.textContent=`Noch ${left} von ${sess.total}`;
+ ui.fill.style.width=((sess.total-left)/sess.total*100)+'%';
+ ui.undo.disabled=!sess.hist.length;
+}
+function grade(ok){
+ if(busy||!sess||!sess.queue.length||!ui.card||!document.contains(ui.card))return;
+ const id=sess.queue[0],c=ui.d.cards.find(x=>x.id===id);
+ sess.hist.push({queue:[...sess.queue],again:new Set(sess.again),known:c.known,firstOk:sess.firstOk,id});
+ c.known=ok;save();
+ if(ok){sess.queue.shift();if(!sess.again.has(id))sess.firstOk++}
+ else{sess.again.add(id);sess.queue.push(sess.queue.shift())}
+ fly(ok?1:-1,()=>{if(!sess.queue.length)showStudy(ui.d.id);else{placeCard();enter()}});
+}
+function fly(dir,then){
+ const dr=ui.drag;ui.tilt.style.transform='';
+ if(RM()){then();return}
+ busy=true;
+ dr.style.transition='transform .34s cubic-bezier(.5,0,.9,.45),opacity .34s';
+ dr.style.transform=`translateX(${dir*125}%) rotate(${dir*14}deg)`;dr.style.opacity='0';
+ setTimeout(()=>{busy=false;then()},330);
+}
+function enter(){
+ const dr=ui.drag;ui.ok.style.opacity=0;ui.no.style.opacity=0;
+ if(RM()){dr.style.transform='';dr.style.opacity='';return}
+ dr.style.transition='none';dr.style.transform='translateY(18px) scale(.94)';dr.style.opacity='0';
+ void dr.offsetWidth;
+ dr.style.transition='transform .34s cubic-bezier(.2,.8,.2,1),opacity .2s';dr.style.transform='';dr.style.opacity='';
+}
+function undo(){
+ const s=sess&&sess.hist.pop();if(!s)return;
+ const d=deckById(sess.deckId),c=d&&d.cards.find(x=>x.id===s.id);
+ if(c)c.known=s.known;
+ sess.queue=s.queue;sess.again=s.again;sess.firstOk=s.firstOk;save();
+ if(!ui.stage||!document.contains(ui.stage)){showStudy(sess.deckId);return}
+ placeCard();enter();
+}
+function restart(){const d=deckById(sess.deckId);startSess(d);showStudy(d.id)}
+function tiltTo(e){
+ const r=ui.drag.getBoundingClientRect(),px=(e.clientX-r.left)/r.width-.5,py=(e.clientY-r.top)/r.height-.5;
+ ui.tilt.style.transform=`rotateX(${(-py*8).toFixed(2)}deg) rotateY(${(px*10).toFixed(2)}deg)`;
+}
+function bindDrag(){
+ const dr=ui.drag;let st=null;
+ dr.addEventListener('pointerdown',e=>{if(busy||e.button>0)return;st={x:e.clientX,y:e.clientY,t:performance.now(),dx:0,mv:false,id:e.pointerId}});
+ dr.addEventListener('pointermove',e=>{
+  if(!st){if(e.pointerType==='mouse'&&!RM())tiltTo(e);return}
+  const dx=e.clientX-st.x,dy=e.clientY-st.y;
+  if(!st.mv){
+   if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.2){st.mv=true;try{dr.setPointerCapture(st.id)}catch(_){}dr.style.transition='none';ui.tilt.style.transform=''}
+   else if(Math.abs(dy)>14)st=null;
+   return;
+  }
+  st.dx=dx;
+  dr.style.transform=`translateX(${dx}px) rotate(${dx*.045}deg)`;
+  const p=Math.min(1,Math.abs(dx)/(dr.offsetWidth*.3));
+  ui.ok.style.opacity=dx>0?p:0;ui.no.style.opacity=dx<0?p:0;
+ });
+ const end=e=>{
+  if(!st)return;const s=st;st=null;
+  if(!s.mv){if(e.type==='pointerup')flip(ui.card,sideDir(ui.card,e));return}
+  const v=s.dx/Math.max(1,performance.now()-s.t),w=dr.offsetWidth;
+  if(e.type==='pointerup'&&(Math.abs(s.dx)>w*.3||(Math.abs(v)>.5&&Math.abs(s.dx)>40)))grade(s.dx>0);
+  else{dr.style.transition='transform .35s cubic-bezier(.2,.8,.2,1.25)';dr.style.transform='';ui.ok.style.opacity=0;ui.no.style.opacity=0}
+ };
+ dr.addEventListener('pointerup',end);dr.addEventListener('pointercancel',end);
+ dr.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!st)ui.tilt.style.transform=''});
+ dr.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();flip(ui.card,1)}});
+}
+addEventListener('keydown',e=>{
+ if(dlg.open||!ui.card||!document.contains(ui.card)||e.ctrlKey||e.metaKey||e.altKey)return;
+ const t=e.target.closest?e.target:document.body;
+ if(t.closest('input,textarea,summary'))return;
+ if(e.key===' '){if(t.closest('button,a'))return;e.preventDefault();flip(ui.card,1)}
+ else if(e.key==='ArrowRight'){e.preventDefault();grade(true)}
+ else if(e.key==='ArrowLeft'){e.preventDefault();grade(false)}
+ else if(e.key==='z'||e.key==='Backspace'){e.preventDefault();undo()}
+});
+function doneView(d){
+ ui={d};
+ const hard=[...sess.again].filter(id=>d.cards.some(c=>c.id===id&&nonEmpty(c)));
+ return h('div',{class:'done'},
+  h('h2',{},'Geschafft!'),
+  h('p',{},`${plural(sess.total,'Karte','Karten')} gelernt. ${sess.firstOk} davon sofort gewusst.`),
+  hard.length?h('p',{},`${plural(hard.length,'Karte brauchte','Karten brauchten')} einen zweiten Anlauf.`):null,
+  h('div',{class:'acts'},
+   hard.length?h('button',{class:'btn hl',onclick:()=>{startSess(d,hard);showStudy(d.id)}},icon('again'),`Nur die ${hard.length} schwierigen`):null,
+   h('button',{class:hard.length?'btn':'btn hl',onclick:restart},icon('again'),'Alle nochmal'),
+   sess.hist.length?h('button',{class:'btn',onclick:undo},icon('undo'),'Letzte Karte zurück'):null,
+   h('a',{class:'btn',href:'#'},'Zu den Stapeln')));
+}
+function gridView(d){
+ ui={};
+ const cards=playable(d);if(!cards.length)return noCards(d);
+ const els=[];let allBack=false;
+ const list=h('ul',{class:'grid'});
+ for(const c of cards){
+  const el=cardEl(c,d);els.push(el);
+  list.append(h('li',{class:'cell',role:'button',tabindex:'0','aria-roledescription':'Karteikarte',onclick:e=>flip(el,sideDir(el,e)),onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip(el,1)}}},el));
+ }
+ return h('div',{},
+  h('div',{class:'gbar'},h('span',{},plural(cards.length,'Karte','Karten')+'. Tippe eine an, um sie umzudrehen.'),
+   h('button',{class:'btn',onclick:()=>{allBack=!allBack;els.forEach((el,i)=>setTimeout(()=>{if(el.classList.contains('on')!==allBack)flip(el,1)},RM()?0:i*45))}},icon('flip'),'Alle umdrehen')),
+  list);
+}
+
+/* editor */
+function showEdit(id){
+ const d=deckById(id);if(!d)return go('');
+ document.title=d.name+' bearbeiten';ui={};
+ const rows=h('ol',{class:'rows'});
+ const renum=()=>rows.querySelectorAll('.num').forEach((x,i)=>x.textContent=i+1);
+ const addRow=(c,focus)=>{const r=rowEl(d,c,renum);rows.append(r);if(focus)r.querySelector('textarea').focus();return r};
+ const sw=h('div',{class:'sw',role:'group','aria-labelledby':'swl'});
+ for(const[pid,name,col]of PAPERS)sw.append(h('button',{style:`--c:${col}`,'aria-pressed':d.color===pid,'aria-label':name,title:name,onclick:e=>{
+  d.color=pid;save();sw.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===e.currentTarget));rows.querySelectorAll('.row').forEach(r=>r._sync())}}));
+ const nameIn=h('input',{id:'nm',class:'name-in',value:d.name,maxlength:'80',autocomplete:'off',
+  oninput:e=>{d.name=e.target.value;save()},onblur:e=>{if(!d.name.trim()){d.name='Stapel';e.target.value=d.name;save()}}});
+ d.cards.forEach(c=>addRow(c));renum();
+ const bulk=h('textarea',{class:'field',rows:'5',placeholder:'Hund ; dog\nKatze ; cat\nVogel ; bird','aria-label':'Karten, eine pro Zeile'});
+ app.replaceChildren(h('section',{},
+  h('div',{class:'sbar'},h('a',{class:'btn icon',href:'#','aria-label':'Zurück zu den Stapeln',title:'Zurück'},icon('back')),h('h1',{},'Stapel bearbeiten')),
+  h('div',{class:'ed-head'},
+   h('label',{class:'lbl',for:'nm'},'Name'),nameIn,
+   h('span',{class:'lbl',id:'swl'},'Farbe der Karten'),sw,
+   h('div',{class:'acts'},
+    h('a',{class:'btn hl',href:`#lernen-${d.id}`},icon('flip'),'Lernen'),
+    h('button',{class:'btn',onclick:()=>shareDialog(d)},icon('share'),'Teilen'),
+    h('button',{class:'btn',onclick:()=>{d.cards.forEach(c=>c.known=false);if(sess&&sess.deckId===d.id)sess=null;save();toast('Fortschritt zurückgesetzt')}},icon('again'),'Fortschritt zurücksetzen'),
+    h('button',{class:'btn',onclick:()=>delDeck(d)},icon('trash'),'Stapel löschen'))),
+  h('h2',{class:'sub'},'Karten'),
+  rows,
+  h('button',{class:'btn hl add',onclick:()=>{const c=mk('','');d.cards.push(c);save();addRow(c,true);renum()}},icon('plus'),'Karte hinzufügen'),
+  h('details',{class:'bulkbox'},h('summary',{},'Viele Karten auf einmal einfügen'),
+   h('p',{},'Eine Karte pro Zeile, Vorder- und Rückseite mit Strichpunkt getrennt. Zwei Spalten aus Excel oder Google Sheets kannst du direkt einfügen.'),
+   bulk,
+   h('button',{class:'btn hl',onclick:()=>{
+    const cs=parseBulk(bulk.value);
+    if(!cs.length){toast('Keine Karten gefunden. Schreib pro Zeile: Vorderseite ; Rückseite');return}
+    d.cards=d.cards.filter(nonEmpty).concat(cs);save();showEdit(d.id);toast(`${plural(cs.length,'Karte','Karten')} hinzugefügt`);
+   }},icon('plus'),'Karten hinzufügen')),
+  h('p',{class:'note'},'Änderungen werden automatisch gespeichert, nur in diesem Browser. Für ein anderes Gerät: Teilen oder Backup in den Einstellungen.')));
+ if(!FS)requestAnimationFrame(()=>rows.querySelectorAll('textarea').forEach(grow));
+ if(pendingFocus==='name'){nameIn.focus();nameIn.select()}
+ pendingFocus=null;
+}
+function grow(t){if(FS)return;t.style.height='auto';t.style.height=t.scrollHeight+'px'}
+function rowEl(d,c,renum){
+ const ta=(k,label)=>{const t=h('textarea',{rows:'1',oninput:()=>{c[k]=t.value;grow(t);save()}});t.value=c[k];return h('label',{},h('span',{},label),t)};
+ const ids=[null,...PAPERS.map(p=>p[0])];
+ const dot=h('button',{class:'dot',onclick:()=>{c.color=ids[(ids.indexOf(c.color)+1)%ids.length];save();sync()}});
+ const r=h('li',{class:'row'},h('span',{class:'num'}),ta('front','Vorderseite'),ta('back','Rückseite'),
+  h('div',{class:'racts'},dot,h('button',{class:'btn icon','aria-label':'Karte löschen',title:'Karte löschen',onclick:()=>{
+   const i=d.cards.indexOf(c);if(i<0)return;d.cards.splice(i,1);save();r.remove();renum();
+   toast('Karte gelöscht',()=>{d.cards.splice(i,0,c);save();showEdit(d.id)});
+  }},icon('trash'))));
+ function sync(){
+  const col=paper(c.color||d.color),nm=c.color?pp(c.color)[1]:'wie der Stapel';
+  r.style.setProperty('--paper',col);dot.style.setProperty('--c',col);dot.classList.toggle('own',!!c.color);
+  dot.title=`Kartenfarbe: ${nm}`;dot.setAttribute('aria-label',`Kartenfarbe: ${nm}. Antippen zum Wechseln`);
+ }
+ r._sync=sync;sync();return r;
+}
+function parseBulk(t){
+ return t.split(/\r?\n/).filter(l=>l.trim()).map(l=>{
+  const sep=l.includes('\t')?'\t':';',parts=l.split(sep);
+  return mk(parts.shift().trim(),parts.join(sep==='\t'?' ':';').trim());
+ }).filter(nonEmpty);
+}
+function delDeck(d){
+ const i=S.decks.indexOf(d);if(i<0)return;
+ S.decks.splice(i,1);save();if(sess&&sess.deckId===d.id)sess=null;curEdit=null;go('');
+ toast(`«${d.name}» gelöscht`,()=>{S.decks.splice(i,0,d);save();showHome()});
+}
+
+/* toast + dialogs */
+let toastT;
+function toast(msg,undoFn){
+ toastEl.replaceChildren(...[h('span',{},msg),undoFn&&h('button',{class:'btn',onclick:()=>{undoFn();toastEl.hidden=true}},icon('undo'),'Rückgängig')].filter(Boolean));
+ toastEl.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{toastEl.hidden=true},undoFn?7000:2800);
+}
+function openDlg(title,...kids){
+ dlg.replaceChildren(h('div',{class:'dlg'},h('div',{class:'dhead'},h('h2',{},title),h('button',{class:'btn icon','aria-label':'Schliessen',title:'Schliessen',onclick:()=>dlg.close()},icon('x'))),...kids));
+ if(!dlg.open){try{dlg.showModal()}catch(e){dlg.setAttribute('open','')}}
+}
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+dlg.addEventListener('close',()=>{if(dlg._dirty){dlg._dirty=false;route()}});
+async function copyText(t,ok){
+ try{await navigator.clipboard.writeText(t);toast(ok);return true}
+ catch(e){toast('Automatisch kopieren geht hier nicht. Markier den Text und kopier ihn selbst.');return false}
+}
+const OPTS=[['font','Schrift',[['hand','Handschrift'],['print','Druckschrift']]],['axis','Drehen',[['y','Seitlich'],['x','Nach oben']]],['speed','Tempo',[['fast','Schnell'],['normal','Normal'],['slow','Langsam']]],['lines','Rückseite',[[true,'Liniert'],[false,'Leer']]],['start','Zuerst zu sehen',[['front','Vorderseite'],['back','Rückseite']]]];
+function settingsDlg(){
+ const pv=h('div',{class:'cell pv',role:'button',tabindex:'0','aria-label':'Vorschau, antippen zum Umdrehen'});
+ const demo={front:'Vorschau',back:'So sieht die Rückseite aus.\nTippe, um zurückzudrehen.',color:null};
+ const draw=()=>{const el=cardEl(demo,{color:'gelb'});pv.replaceChildren(el);pv.onclick=e=>flip(el,sideDir(el,e));pv.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip(el,1)}}};
+ draw();
+ const groups=OPTS.map(([k,label,vals])=>{
+  const seg=h('div',{class:'seg p',role:'group','aria-labelledby':'o-'+k});
+  for(const[v,l]of vals)seg.append(h('button',{'aria-pressed':S.settings[k]===v,onclick:e=>{
+   S.settings[k]=v;save();applySettings();dlg._dirty=true;
+   seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===e.currentTarget));draw();
+  }},l));
+  return h('div',{class:'opt'},h('span',{id:'o-'+k},label),seg);
+ });
+ const file=h('input',{type:'file',accept:'.json,application/json,text/plain',class:'vh',id:'bf',onchange:async e=>{const f=e.target.files[0];if(f)importText(await f.text())}});
+ let armed=false;
+ const reset=h('button',{class:'btn',onclick:()=>{
+  if(!armed){armed=true;reset.classList.add('danger');reset.lastChild.textContent='Wirklich alle Stapel löschen?';return}
+  S.decks=[];sess=null;flush();dlg._dirty=false;dlg.close();go('');toast('Alle Stapel gelöscht');
+ }},icon('trash'),'Alle Stapel löschen');
+ openDlg('Einstellungen',pv,h('div',{class:'opts'},groups),
+  h('div',{class:'data'},h('h3',{},'Deine Daten'),
+   h('p',{},'Alles bleibt in diesem Browser gespeichert. Mit einem Backup nimmst du deine Stapel auf ein anderes Gerät mit.'),
+   h('div',{class:'acts'},
+    h('button',{class:'btn',onclick:dlBackup},icon('import'),'Backup herunterladen'),
+    h('button',{class:'btn',onclick:()=>copyText(backupText(),'Backup kopiert. Auf dem anderen Gerät bei «Importieren» einfügen.')},'Backup kopieren'),
+    file,h('label',{class:'btn',for:'bf'},'Backup laden'),reset)));
+}
+$('#openSettings').addEventListener('click',settingsDlg);
+const backupText=()=>JSON.stringify({app:'karteikasten',v:1,decks:S.decks});
+function dlBackup(){
+ try{const u=URL.createObjectURL(new Blob([backupText()],{type:'application/json'}));const a=h('a',{href:u,download:`karteikasten-backup-${today()}.json`});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Backup wird heruntergeladen')}
+ catch(e){toast('Download geht hier nicht. Nimm «Backup kopieren».')}
+}
+function importDialog(){
+ const ta=h('textarea',{class:'field',rows:'4',placeholder:'Link, Code oder Backup hier einfügen','aria-label':'Link, Code oder Backup'});
+ const file=h('input',{type:'file',accept:'.json,application/json,text/plain',class:'vh',id:'if',onchange:async e=>{const f=e.target.files[0];if(f)importText(await f.text())}});
+ openDlg('Importieren',h('p',{},'Füge einen geteilten Link, einen Code oder ein Backup ein.'),ta,
+  h('div',{class:'acts'},h('button',{class:'btn hl',onclick:()=>importText(ta.value)},icon('import'),'Importieren'),file,h('label',{class:'btn',for:'if'},'Datei wählen')));
+}
+
+/* share codes */
+const b64u=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const unb64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+const pipe=async(u,ts)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(ts)).arrayBuffer());
+async function encodeDeck(d){
+ const u=new TextEncoder().encode(JSON.stringify({n:d.name,c:d.color,k:playable(d).map(c=>c.color?[c.front,c.back,c.color]:[c.front,c.back])}));
+ if(window.CompressionStream){try{return'z'+b64u(await pipe(u,new CompressionStream('deflate-raw')))}catch(e){}}
+ return'j'+b64u(u);
+}
+async function decodeDeck(code){
+ const t=code[0],u=unb64u(code.slice(1));
+ const raw=t==='z'?await pipe(u,new DecompressionStream('deflate-raw')):u;
+ const j=JSON.parse(new TextDecoder().decode(raw));
+ return cleanDeck({name:j.n,color:j.c,cards:(j.k||[]).map(([f,b,c])=>({front:f,back:b,color:c}))});
+}
+async function importText(txt){
+ txt=String(txt||'').trim();if(!txt){toast('Füge zuerst einen Link, Code oder ein Backup ein.');return}
+ let decks=null;
+ try{
+  if(txt.startsWith('{')){const j=JSON.parse(txt);decks=(j.decks||[]).map(k=>cleanDeck(k))}
+  else{const m=txt.match(/import-([A-Za-z0-9_-]+)/);decks=[await decodeDeck(m?m[1]:txt.replace(/\s/g,''))]}
+ }catch(e){decks=null}
+ if(!decks||!decks.length){toast('Link oder Code ist unvollständig. Prüf, ob alles mitkopiert wurde.');return}
+ const cards=decks.reduce((s,k)=>s+k.cards.length,0);
+ openDlg('Importieren',
+  h('p',{},decks.length===1?`Stapel «${decks[0].name}» mit ${plural(cards,'Karte','Karten')} hinzufügen?`:`${decks.length} Stapel mit zusammen ${plural(cards,'Karte','Karten')} hinzufügen?`),
+  h('div',{class:'acts'},
+   h('button',{class:'btn hl',onclick:()=>{S.decks.unshift(...decks);flush();dlg._dirty=false;dlg.close();go('');toast(decks.length===1?'Stapel hinzugefügt':`${decks.length} Stapel hinzugefügt`)}},icon('plus'),'Hinzufügen'),
+   h('button',{class:'btn',onclick:()=>dlg.close()},'Abbrechen')));
+}
+async function shareDialog(d){
+ if(!playable(d).length){toast('Schreib zuerst ein paar Karten, dann kannst du teilen.');return}
+ const code=await encodeDeck(d),url=location.href.split('#')[0]+'#import-'+code;
+ const inp=h('input',{class:'field',readonly:true,value:url,'aria-label':'Link zum Stapel',onfocus:e=>e.target.select()});
+ openDlg('Stapel teilen',
+  h('p',{},`Wer diesen Link öffnet, bekommt eine Kopie von «${d.name}». Die Karten stecken im Link selbst, es gibt keinen Server.`),
+  inp,
+  h('div',{class:'acts'},
+   h('button',{class:'btn hl',onclick:()=>copyText(url,'Link kopiert')},'Link kopieren'),
+   navigator.share?h('button',{class:'btn',onclick:async()=>{try{await navigator.share({title:d.name,text:`Karteikarten: ${d.name}`,url})}catch(e){}}},icon('share'),'Teilen …'):null,
+   h('button',{class:'btn',onclick:()=>copyText(code,'Code kopiert')},'Nur Code kopieren')),
+  url.length>6000?h('p',{},'Der Link ist sehr lang. Falls er beim Empfänger nicht geht, schick den Code oder ein Backup.'):null);
+}
+
+applySettings();
+addEventListener('hashchange',route);
+route();
+}
+</script>
+</body>
+</html>
